@@ -1,0 +1,1013 @@
+{
+  "model": "whisper_tiny",
+  "language_code": "hi",
+  "text": "Now what the main highlight of what the calling agent was, is that hai is going toh go toh local items. We are thinking of making it all basically, we'll go toh local. So now we're going toh go toh Simnilyems. We're basically college, we'll go there. That's a...",
+  "words": [
+    {
+      "text": "Now",
+      "start": 0.0,
+      "end": 0.52,
+      "type": "word"
+    },
+    {
+      "text": " ",
+      "start": 0.52,
+      "end": 0.54,
+      "type": "spacing"
+    },
+    {
+      "text": "what",
+      "start": 0.52,
+      "end": 1.68,
+      "type": "word"
+    },
+    {
+      "text": " ",
+      "start": 1.68,
+      "end": 1.7,
+      "type": "spacing"
+    },
+    {
+      "text": "the",
+      "start": 1.68,
+      "end": 2.04,
+      "type": "word"
+    },
+    {
+      "text": " ",
+      "start": 2.04,
+      "end": 2.06,
+      "type": "spacing"
+    },
+    {
+      "text": "main",
+      "start": 2.04,
+      "end": 2.24,
+      "type": "word"
+    },
+    {
+      "text": " ",
+      "start": 2.24,
+      "end": 2.26,
+      "type": "spacing"
+    },
+    {
+      "text": "highlight",
+      "start": 2.24,
+      "end": 2.56,
+      "type": "word"
+    },
+    {
+      "text": " ",
+      "start": 2.56,
+      "end": 2.58,
+      "type": "spacing"
+    },
+    {
+      "text": "of",
+      "start": 2.56,
+      "end": 2.7,
+      "type": "word"
+    },
+    {
+      "text": " ",
+      "start": 2.7,
+      "end": 2.72,
+      "type": "spacing"
+    },
+    {
+      "text": "what",
+      "start": 2.7,
+      "end": 2.92,
+      "type": "word"
+    },
+    {
+      "text": " ",
+      "start": 2.92,
+      "end": 2.94,
+      "type": "spacing"
+    },
+    {
+      "text": "the",
+      "start": 2.92,
+      "end": 3.06,
+      "type": "word"
+    },
+    {
+      "text": " ",
+      "start": 3.06,
+      "end": 3.08,
+      "type": "spacing"
+    },
+    {
+      "text": "calling",
+      "start": 3.06,
+      "end": 3.16,
+      "type": "word"
+    },
+    {
+      "text": " ",
+      "start": 3.16,
+      "end": 3.18,
+      "type": "spacing"
+    },
+    {
+      "text": "agent",
+      "start": 3.16,
+      "end": 3.52,
+      "type": "word"
+    },
+    {
+      "text": " ",
+      "start": 3.52,
+      "end": 3.54,
+      "type": "spacing"
+    },
+    {
+      "text": "was,",
+      "start": 3.52,
+      "end": 3.86,
+      "type": "word"
+    },
+    {
+      "text": " ",
+      "start": 3.86,
+      "end": 3.88,
+      "type": "spacing"
+    },
+    {
+      "text": "is",
+      "start": 3.96,
+      "end": 4.14,
+      "type": "word"
+    },
+    {
+      "text": " ",
+      "start": 4.14,
+      "end": 4.16,
+      "type": "spacing"
+    },
+    {
+      "text": "that",
+      "start": 4.14,
+      "end": 4.14,
+      "type": "word"
+    },
+    {
+      "text": " ",
+      "start": 4.14,
+      "end": 4.16,
+      "type": "spacing"
+    },
+    {
+      "text": "hai",
+      "start": 4.14,
+      "end": 4.34,
+      "type": "word"
+    },
+    {
+      "text": " ",
+      "start": 4.34,
+      "end": 4.36,
+      "type": "spacing"
+    },
+    {
+      "text": "is",
+      "start": 4.34,
+      "end": 4.34,
+      "type": "word"
+    },
+    {
+      "text": " ",
+      "start": 4.34,
+      "end": 4.36,
+      "type": "spacing"
+    },
+    {
+      "text": "going",
+      "start": 4.34,
+      "end": 4.42,
+      "type": "word"
+    },
+    {
+      "text": " ",
+      "start": 4.42,
+      "end": 4.44,
+      "type": "spacing"
+    },
+    {
+      "text": "toh",
+      "start": 4.42,
+      "end": 4.42,
+      "type": "word"
+    },
+    {
+      "text": " ",
+      "start": 4.42,
+      "end": 4.44,
+      "type": "spacing"
+    },
+    {
+      "text": "go",
+      "start": 4.42,
+      "end": 4.42,
+      "type": "word"
+    },
+    {
+      "text": " ",
+      "start": 4.42,
+      "end": 4.44,
+      "type": "spacing"
+    },
+    {
+      "text": "toh",
+      "start": 4.42,
+      "end": 4.44,
+      "type": "word"
+    },
+    {
+      "text": " ",
+      "start": 4.44,
+      "end": 4.46,
+      "type": "spacing"
+    },
+    {
+      "text": "local",
+      "start": 4.44,
+      "end": 4.68,
+      "type": "word"
+    },
+    {
+      "text": " ",
+      "start": 4.68,
+      "end": 4.7,
+      "type": "spacing"
+    },
+    {
+      "text": "items.",
+      "start": 4.68,
+      "end": 5.0,
+      "type": "word"
+    },
+    {
+      "text": " ",
+      "start": 5.0,
+      "end": 5.02,
+      "type": "spacing"
+    },
+    {
+      "text": "We",
+      "start": 6.08,
+      "end": 6.3,
+      "type": "word"
+    },
+    {
+      "text": " ",
+      "start": 6.3,
+      "end": 6.32,
+      "type": "spacing"
+    },
+    {
+      "text": "are",
+      "start": 6.3,
+      "end": 6.36,
+      "type": "word"
+    },
+    {
+      "text": " ",
+      "start": 6.36,
+      "end": 6.38,
+      "type": "spacing"
+    },
+    {
+      "text": "thinking",
+      "start": 6.36,
+      "end": 6.64,
+      "type": "word"
+    },
+    {
+      "text": " ",
+      "start": 6.64,
+      "end": 6.66,
+      "type": "spacing"
+    },
+    {
+      "text": "of",
+      "start": 6.64,
+      "end": 6.92,
+      "type": "word"
+    },
+    {
+      "text": " ",
+      "start": 6.92,
+      "end": 6.94,
+      "type": "spacing"
+    },
+    {
+      "text": "making",
+      "start": 6.92,
+      "end": 7.1,
+      "type": "word"
+    },
+    {
+      "text": " ",
+      "start": 7.1,
+      "end": 7.12,
+      "type": "spacing"
+    },
+    {
+      "text": "it",
+      "start": 7.1,
+      "end": 7.36,
+      "type": "word"
+    },
+    {
+      "text": " ",
+      "start": 7.36,
+      "end": 7.38,
+      "type": "spacing"
+    },
+    {
+      "text": "all",
+      "start": 7.36,
+      "end": 7.56,
+      "type": "word"
+    },
+    {
+      "text": " ",
+      "start": 7.56,
+      "end": 7.58,
+      "type": "spacing"
+    },
+    {
+      "text": "basically,",
+      "start": 7.56,
+      "end": 8.04,
+      "type": "word"
+    },
+    {
+      "text": " ",
+      "start": 8.04,
+      "end": 8.06,
+      "type": "spacing"
+    },
+    {
+      "text": "we'll",
+      "start": 8.24,
+      "end": 8.32,
+      "type": "word"
+    },
+    {
+      "text": " ",
+      "start": 8.32,
+      "end": 8.34,
+      "type": "spacing"
+    },
+    {
+      "text": "go",
+      "start": 8.32,
+      "end": 8.5,
+      "type": "word"
+    },
+    {
+      "text": " ",
+      "start": 8.5,
+      "end": 8.52,
+      "type": "spacing"
+    },
+    {
+      "text": "toh",
+      "start": 8.5,
+      "end": 8.72,
+      "type": "word"
+    },
+    {
+      "text": " ",
+      "start": 8.72,
+      "end": 8.74,
+      "type": "spacing"
+    },
+    {
+      "text": "local.",
+      "start": 8.72,
+      "end": 8.72,
+      "type": "word"
+    },
+    {
+      "text": " ",
+      "start": 8.72,
+      "end": 8.74,
+      "type": "spacing"
+    },
+    {
+      "text": "So",
+      "start": 9.62,
+      "end": 9.76,
+      "type": "word"
+    },
+    {
+      "text": " ",
+      "start": 9.76,
+      "end": 9.78,
+      "type": "spacing"
+    },
+    {
+      "text": "now",
+      "start": 9.76,
+      "end": 9.94,
+      "type": "word"
+    },
+    {
+      "text": " ",
+      "start": 9.94,
+      "end": 9.96,
+      "type": "spacing"
+    },
+    {
+      "text": "we're",
+      "start": 9.94,
+      "end": 11.04,
+      "type": "word"
+    },
+    {
+      "text": " ",
+      "start": 11.04,
+      "end": 11.06,
+      "type": "spacing"
+    },
+    {
+      "text": "going",
+      "start": 11.04,
+      "end": 11.22,
+      "type": "word"
+    },
+    {
+      "text": " ",
+      "start": 11.22,
+      "end": 11.24,
+      "type": "spacing"
+    },
+    {
+      "text": "toh",
+      "start": 11.22,
+      "end": 11.22,
+      "type": "word"
+    },
+    {
+      "text": " ",
+      "start": 11.22,
+      "end": 11.24,
+      "type": "spacing"
+    },
+    {
+      "text": "go",
+      "start": 11.22,
+      "end": 11.3,
+      "type": "word"
+    },
+    {
+      "text": " ",
+      "start": 11.3,
+      "end": 11.32,
+      "type": "spacing"
+    },
+    {
+      "text": "toh",
+      "start": 11.3,
+      "end": 11.3,
+      "type": "word"
+    },
+    {
+      "text": " ",
+      "start": 11.3,
+      "end": 11.32,
+      "type": "spacing"
+    },
+    {
+      "text": "Simnilyems.",
+      "start": 11.3,
+      "end": 11.92,
+      "type": "word"
+    },
+    {
+      "text": " ",
+      "start": 11.92,
+      "end": 11.94,
+      "type": "spacing"
+    },
+    {
+      "text": "We're",
+      "start": 12.46,
+      "end": 12.68,
+      "type": "word"
+    },
+    {
+      "text": " ",
+      "start": 12.68,
+      "end": 12.7,
+      "type": "spacing"
+    },
+    {
+      "text": "basically",
+      "start": 12.68,
+      "end": 12.9,
+      "type": "word"
+    },
+    {
+      "text": " ",
+      "start": 12.9,
+      "end": 12.92,
+      "type": "spacing"
+    },
+    {
+      "text": "college,",
+      "start": 12.9,
+      "end": 13.28,
+      "type": "word"
+    },
+    {
+      "text": " ",
+      "start": 13.28,
+      "end": 13.3,
+      "type": "spacing"
+    },
+    {
+      "text": "we'll",
+      "start": 13.44,
+      "end": 13.48,
+      "type": "word"
+    },
+    {
+      "text": " ",
+      "start": 13.48,
+      "end": 13.5,
+      "type": "spacing"
+    },
+    {
+      "text": "go",
+      "start": 13.48,
+      "end": 13.56,
+      "type": "word"
+    },
+    {
+      "text": " ",
+      "start": 13.56,
+      "end": 13.58,
+      "type": "spacing"
+    },
+    {
+      "text": "there.",
+      "start": 13.56,
+      "end": 13.68,
+      "type": "word"
+    },
+    {
+      "text": " ",
+      "start": 13.68,
+      "end": 13.7,
+      "type": "spacing"
+    },
+    {
+      "text": "That's",
+      "start": 13.78,
+      "end": 13.92,
+      "type": "word"
+    },
+    {
+      "text": " ",
+      "start": 13.92,
+      "end": 13.94,
+      "type": "spacing"
+    },
+    {
+      "text": "a...",
+      "start": 13.92,
+      "end": 13.98,
+      "type": "word"
+    },
+    {
+      "text": " ",
+      "start": 13.98,
+      "end": 14.0,
+      "type": "spacing"
+    }
+  ],
+  "caption_blocks": [
+    {
+      "id": "cap_1",
+      "start": 0.0,
+      "end": 2.24,
+      "text": "Now what the main",
+      "words": [
+        {
+          "text": "Now",
+          "start": 0.0,
+          "end": 0.52,
+          "type": "word"
+        },
+        {
+          "text": "what",
+          "start": 0.52,
+          "end": 1.68,
+          "type": "word"
+        },
+        {
+          "text": "the",
+          "start": 1.68,
+          "end": 2.04,
+          "type": "word"
+        },
+        {
+          "text": "main",
+          "start": 2.04,
+          "end": 2.24,
+          "type": "word"
+        }
+      ]
+    },
+    {
+      "id": "cap_2",
+      "start": 2.24,
+      "end": 3.06,
+      "text": "highlight of what the",
+      "words": [
+        {
+          "text": "highlight",
+          "start": 2.24,
+          "end": 2.56,
+          "type": "word"
+        },
+        {
+          "text": "of",
+          "start": 2.56,
+          "end": 2.7,
+          "type": "word"
+        },
+        {
+          "text": "what",
+          "start": 2.7,
+          "end": 2.92,
+          "type": "word"
+        },
+        {
+          "text": "the",
+          "start": 2.92,
+          "end": 3.06,
+          "type": "word"
+        }
+      ]
+    },
+    {
+      "id": "cap_3",
+      "start": 3.06,
+      "end": 4.14,
+      "text": "calling agent was, is",
+      "words": [
+        {
+          "text": "calling",
+          "start": 3.06,
+          "end": 3.16,
+          "type": "word"
+        },
+        {
+          "text": "agent",
+          "start": 3.16,
+          "end": 3.52,
+          "type": "word"
+        },
+        {
+          "text": "was,",
+          "start": 3.52,
+          "end": 3.86,
+          "type": "word"
+        },
+        {
+          "text": "is",
+          "start": 3.96,
+          "end": 4.14,
+          "type": "word"
+        }
+      ]
+    },
+    {
+      "id": "cap_4",
+      "start": 4.14,
+      "end": 4.42,
+      "text": "that hai is going",
+      "words": [
+        {
+          "text": "that",
+          "start": 4.14,
+          "end": 4.14,
+          "type": "word"
+        },
+        {
+          "text": "hai",
+          "start": 4.14,
+          "end": 4.34,
+          "type": "word"
+        },
+        {
+          "text": "is",
+          "start": 4.34,
+          "end": 4.34,
+          "type": "word"
+        },
+        {
+          "text": "going",
+          "start": 4.34,
+          "end": 4.42,
+          "type": "word"
+        }
+      ]
+    },
+    {
+      "id": "cap_5",
+      "start": 4.42,
+      "end": 4.68,
+      "text": "toh go toh local",
+      "words": [
+        {
+          "text": "toh",
+          "start": 4.42,
+          "end": 4.42,
+          "type": "word"
+        },
+        {
+          "text": "go",
+          "start": 4.42,
+          "end": 4.42,
+          "type": "word"
+        },
+        {
+          "text": "toh",
+          "start": 4.42,
+          "end": 4.44,
+          "type": "word"
+        },
+        {
+          "text": "local",
+          "start": 4.44,
+          "end": 4.68,
+          "type": "word"
+        }
+      ]
+    },
+    {
+      "id": "cap_6",
+      "start": 4.68,
+      "end": 6.64,
+      "text": "items. We are thinking",
+      "words": [
+        {
+          "text": "items.",
+          "start": 4.68,
+          "end": 5.0,
+          "type": "word"
+        },
+        {
+          "text": "We",
+          "start": 6.08,
+          "end": 6.3,
+          "type": "word"
+        },
+        {
+          "text": "are",
+          "start": 6.3,
+          "end": 6.36,
+          "type": "word"
+        },
+        {
+          "text": "thinking",
+          "start": 6.36,
+          "end": 6.64,
+          "type": "word"
+        }
+      ]
+    },
+    {
+      "id": "cap_7",
+      "start": 6.64,
+      "end": 7.56,
+      "text": "of making it all",
+      "words": [
+        {
+          "text": "of",
+          "start": 6.64,
+          "end": 6.92,
+          "type": "word"
+        },
+        {
+          "text": "making",
+          "start": 6.92,
+          "end": 7.1,
+          "type": "word"
+        },
+        {
+          "text": "it",
+          "start": 7.1,
+          "end": 7.36,
+          "type": "word"
+        },
+        {
+          "text": "all",
+          "start": 7.36,
+          "end": 7.56,
+          "type": "word"
+        }
+      ]
+    },
+    {
+      "id": "cap_8",
+      "start": 7.56,
+      "end": 8.72,
+      "text": "basically, we'll go toh",
+      "words": [
+        {
+          "text": "basically,",
+          "start": 7.56,
+          "end": 8.04,
+          "type": "word"
+        },
+        {
+          "text": "we'll",
+          "start": 8.24,
+          "end": 8.32,
+          "type": "word"
+        },
+        {
+          "text": "go",
+          "start": 8.32,
+          "end": 8.5,
+          "type": "word"
+        },
+        {
+          "text": "toh",
+          "start": 8.5,
+          "end": 8.72,
+          "type": "word"
+        }
+      ]
+    },
+    {
+      "id": "cap_9",
+      "start": 8.72,
+      "end": 11.04,
+      "text": "local. So now we're",
+      "words": [
+        {
+          "text": "local.",
+          "start": 8.72,
+          "end": 8.72,
+          "type": "word"
+        },
+        {
+          "text": "So",
+          "start": 9.62,
+          "end": 9.76,
+          "type": "word"
+        },
+        {
+          "text": "now",
+          "start": 9.76,
+          "end": 9.94,
+          "type": "word"
+        },
+        {
+          "text": "we're",
+          "start": 9.94,
+          "end": 11.04,
+          "type": "word"
+        }
+      ]
+    },
+    {
+      "id": "cap_10",
+      "start": 11.04,
+      "end": 11.3,
+      "text": "going toh go toh",
+      "words": [
+        {
+          "text": "going",
+          "start": 11.04,
+          "end": 11.22,
+          "type": "word"
+        },
+        {
+          "text": "toh",
+          "start": 11.22,
+          "end": 11.22,
+          "type": "word"
+        },
+        {
+          "text": "go",
+          "start": 11.22,
+          "end": 11.3,
+          "type": "word"
+        },
+        {
+          "text": "toh",
+          "start": 11.3,
+          "end": 11.3,
+          "type": "word"
+        }
+      ]
+    },
+    {
+      "id": "cap_11",
+      "start": 11.3,
+      "end": 13.28,
+      "text": "Simnilyems. We're basically college,",
+      "words": [
+        {
+          "text": "Simnilyems.",
+          "start": 11.3,
+          "end": 11.92,
+          "type": "word"
+        },
+        {
+          "text": "We're",
+          "start": 12.46,
+          "end": 12.68,
+          "type": "word"
+        },
+        {
+          "text": "basically",
+          "start": 12.68,
+          "end": 12.9,
+          "type": "word"
+        },
+        {
+          "text": "college,",
+          "start": 12.9,
+          "end": 13.28,
+          "type": "word"
+        }
+      ]
+    },
+    {
+      "id": "cap_12",
+      "start": 13.44,
+      "end": 13.92,
+      "text": "we'll go there. That's",
+      "words": [
+        {
+          "text": "we'll",
+          "start": 13.44,
+          "end": 13.48,
+          "type": "word"
+        },
+        {
+          "text": "go",
+          "start": 13.48,
+          "end": 13.56,
+          "type": "word"
+        },
+        {
+          "text": "there.",
+          "start": 13.56,
+          "end": 13.68,
+          "type": "word"
+        },
+        {
+          "text": "That's",
+          "start": 13.78,
+          "end": 13.92,
+          "type": "word"
+        }
+      ]
+    },
+    {
+      "id": "cap_13",
+      "start": 13.92,
+      "end": 13.98,
+      "text": "a...",
+      "words": [
+        {
+          "text": "a...",
+          "start": 13.92,
+          "end": 13.98,
+          "type": "word"
+        }
+      ]
+    }
+  ],
+  "detected_pauses": [
+    {
+      "start": 5.0,
+      "end": 6.08,
+      "duration": 1.08
+    },
+    {
+      "start": 8.72,
+      "end": 9.62,
+      "duration": 0.9
+    },
+    {
+      "start": 11.92,
+      "end": 12.46,
+      "duration": 0.54
+    }
+  ],
+  "duration": 14.0
+}

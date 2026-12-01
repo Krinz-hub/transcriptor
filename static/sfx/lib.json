@@ -1,0 +1,106 @@
+[
+  {
+    "id": "ui_click_01",
+    "name": "Clean Click",
+    "cat": "ui",
+    "tags": "click button tap interface",
+    "file": "files/ui_click_01.wav",
+    "duration": 0.15
+  },
+  {
+    "id": "ui_pop_01",
+    "name": "Bubble Pop",
+    "cat": "ui",
+    "tags": "pop soft tap ui",
+    "file": "files/ui_pop_01.wav",
+    "duration": 0.25
+  },
+  {
+    "id": "ui_tap_01",
+    "name": "Light Tap",
+    "cat": "ui",
+    "tags": "tap interface ui tick",
+    "file": "files/ui_tap_01.wav",
+    "duration": 0.12
+  },
+  {
+    "id": "trans_swoosh_01",
+    "name": "Fast Swoosh",
+    "cat": "transition",
+    "tags": "swoosh fast motion cut",
+    "file": "files/trans_swoosh_01.wav",
+    "duration": 0.35
+  },
+  {
+    "id": "trans_whoosh_01",
+    "name": "Deep Whoosh",
+    "cat": "transition",
+    "tags": "whoosh air wind transition",
+    "file": "files/trans_whoosh_01.wav",
+    "duration": 0.45
+  },
+  {
+    "id": "impact_thud_01",
+    "name": "Solid Thud",
+    "cat": "impact",
+    "tags": "thud punch hit slam",
+    "file": "files/impact_thud_01.wav",
+    "duration": 0.4
+  },
+  {
+    "id": "impact_boom_01",
+    "name": "Sub Boom",
+    "cat": "impact",
+    "tags": "boom bass drop cinematic",
+    "file": "files/impact_boom_01.wav",
+    "duration": 0.6
+  },
+  {
+    "id": "bell_ding_01",
+    "name": "Bright Ding",
+    "cat": "bells",
+    "tags": "ding bell notice notification",
+    "file": "files/bell_ding_01.wav",
+    "duration": 0.5
+  },
+  {
+    "id": "bell_chime_01",
+    "name": "Crystal Chime",
+    "cat": "bells",
+    "tags": "chime harmonic alert bell",
+    "file": "files/bell_chime_01.wav",
+    "duration": 0.7
+  },
+  {
+    "id": "fun_bubble_01",
+    "name": "Water Drop",
+    "cat": "fun",
+    "tags": "bubble water funny bounce",
+    "file": "files/fun_bubble_01.wav",
+    "duration": 0.3
+  },
+  {
+    "id": "fun_bounce_01",
+    "name": "Boing Spring",
+    "cat": "fun",
+    "tags": "bounce boing cartoon fun",
+    "file": "files/fun_bounce_01.wav",
+    "duration": 0.4
+  },
+  {
+    "id": "scifi_laser_01",
+    "name": "Retro Zap",
+    "cat": "scifi",
+    "tags": "laser zap scifi digital",
+    "file": "files/scifi_laser_01.wav",
+    "duration": 0.3
+  },
+  {
+    "id": "jingle_success_01",
+    "name": "Level Up",
+    "cat": "jingles",
+    "tags": "success victory win chord",
+    "file": "files/jingle_success_01.wav",
+    "duration": 0.6
+  }
+]

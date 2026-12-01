@@ -1,0 +1,526 @@
+[
+  {
+    "label": "tiny + Raw",
+    "model": "tiny",
+    "use_spelling_layer": false,
+    "avg_wer": 1.0717,
+    "avg_cer": 0.8195,
+    "avg_spelling_consistency": 0.7333,
+    "avg_english_preservation": 0.25,
+    "clips": [
+      {
+        "clip": "clip_01_clean_intro.wav",
+        "category": "clean",
+        "reference": "now what the main highlight of what the calling agent was is that",
+        "hypothesis": "Of what the main highlight about the calling agent was key.",
+        "wer": 0.3846,
+        "cer": 0.2453,
+        "spelling_consistency": 1.0,
+        "english_preservation": 1.0
+      },
+      {
+        "clip": "clip_02_feature_talk.wav",
+        "category": "english_heavy",
+        "reference": "ai is going to take over the mundane task of cold calling",
+        "hypothesis": "We are thinking of making it all basically a little locally.",
+        "wer": 1.0,
+        "cer": 0.8261,
+        "spelling_consistency": 1.0,
+        "english_preservation": 1.0
+      },
+      {
+        "clip": "clip_03_tech_english.wav",
+        "category": "english_heavy",
+        "reference": "scheduling appointments answering customer queries and all that stuff",
+        "hypothesis": "We basically call it college, because that's a...",
+        "wer": 1.0,
+        "cer": 0.7541,
+        "spelling_consistency": 1.0,
+        "english_preservation": 1.0
+      },
+      {
+        "clip": "clip_04_fast_pace.wav",
+        "category": "fast",
+        "reference": "so that human agents can focus on high value tasks like closing deals",
+        "hypothesis": "And I haven't taken a sim to allow for that. I'm Esther's sixth grade.",
+        "wer": 1.0769,
+        "cer": 0.7719,
+        "spelling_consistency": 0.0,
+        "english_preservation": 0.0
+      },
+      {
+        "clip": "clip_05_colloquial.wav",
+        "category": "clean",
+        "reference": "aur ye feature sach mein bahut zyada useful hone wala hai",
+        "hypothesis": "So now we are going to show you the main focus of the main focus of the main focus of the main focus.",
+        "wer": 2.0909,
+        "cer": 1.2979,
+        "spelling_consistency": 0.8,
+        "english_preservation": 0.0
+      },
+      {
+        "clip": "clip_06_code_mixed.wav",
+        "category": "code_mixed",
+        "reference": "mujhe lagta hai ki video creation ab pehle se kaafi fast ho chuka hai",
+        "hypothesis": "Now we are going to tell you about this. Obviously we cannot replace this.",
+        "wer": 1.0,
+        "cer": 0.8929,
+        "spelling_consistency": 0.0,
+        "english_preservation": 0.0
+      },
+      {
+        "clip": "clip_07_creator_speech.wav",
+        "category": "clean",
+        "reference": "aaj hum baat karenge ki kaise aap apne channel ki reach ko boost kar sakte ho",
+        "hypothesis": "Fookas were lmsp, local lmsp, bheem..",
+        "wer": 1.0,
+        "cer": 0.8387,
+        "spelling_consistency": 1.0,
+        "english_preservation": 0.0
+      },
+      {
+        "clip": "clip_08_noisy_ambient.wav",
+        "category": "noisy",
+        "reference": "lekin iske liye content quality aur audio clarity sabse zyada zaroori hai",
+        "hypothesis": "So, we are also working on a imagination model.",
+        "wer": 1.0,
+        "cer": 0.8065,
+        "spelling_consistency": 1.0,
+        "english_preservation": 0.0
+      },
+      {
+        "clip": "clip_09_casual_chat.wav",
+        "category": "code_mixed",
+        "reference": "bhai ye tool sach mein bilkul smooth work karta hai aur time bachaata hai",
+        "hypothesis": "So, my capability is a machine because of it can make around 6 -4.",
+        "wer": 1.0,
+        "cer": 0.85,
+        "spelling_consistency": 1.0,
+        "english_preservation": 0.0
+      },
+      {
+        "clip": "clip_10_english_heavy.wav",
+        "category": "english_heavy",
+        "reference": "timeline par captions automatically sync ho jaate hain without any manual delay",
+        "hypothesis": "Kerala 15 -20 days",
+        "wer": 1.0,
+        "cer": 0.8971,
+        "spelling_consistency": 1.0,
+        "english_preservation": 0.0
+      },
+      {
+        "clip": "clip_11_fast_convo.wav",
+        "category": "fast",
+        "reference": "agar aapko ye video pasand aayi toh like karo aur dosto ke saath share karna",
+        "hypothesis": "So, image in model kageo highlighter",
+        "wer": 1.0,
+        "cer": 0.8065,
+        "spelling_consistency": 1.0,
+        "english_preservation": 0.0
+      },
+      {
+        "clip": "clip_12_closing_notes.wav",
+        "category": "clean",
+        "reference": "next video mein milte hain ek naye feature aur update ke saath shukriya",
+        "hypothesis": "So, let me tell you, let me tell you, let me tell you, let me tell you.",
+        "wer": 1.3077,
+        "cer": 0.8475,
+        "spelling_consistency": 0.0,
+        "english_preservation": 0.0
+      }
+    ]
+  },
+  {
+    "label": "tiny + HinglishEngine",
+    "model": "tiny",
+    "use_spelling_layer": true,
+    "avg_wer": 1.0653,
+    "avg_cer": 0.8243,
+    "avg_spelling_consistency": 1.0,
+    "avg_english_preservation": 0.25,
+    "clips": [
+      {
+        "clip": "clip_01_clean_intro.wav",
+        "category": "clean",
+        "reference": "now what the main highlight of what the calling agent was is that",
+        "hypothesis": "Of what the main highlight about the calling agent was key.",
+        "wer": 0.3846,
+        "cer": 0.2453,
+        "spelling_consistency": 1.0,
+        "english_preservation": 1.0
+      },
+      {
+        "clip": "clip_02_feature_talk.wav",
+        "category": "english_heavy",
+        "reference": "ai is going to take over the mundane task of cold calling",
+        "hypothesis": "We are thinking of making it all basically a little locally.",
+        "wer": 1.0,
+        "cer": 0.8261,
+        "spelling_consistency": 1.0,
+        "english_preservation": 1.0
+      },
+      {
+        "clip": "clip_03_tech_english.wav",
+        "category": "english_heavy",
+        "reference": "scheduling appointments answering customer queries and all that stuff",
+        "hypothesis": "We basically call it college, because that's a...",
+        "wer": 1.0,
+        "cer": 0.7541,
+        "spelling_consistency": 1.0,
+        "english_preservation": 1.0
+      },
+      {
+        "clip": "clip_04_fast_pace.wav",
+        "category": "fast",
+        "reference": "so that human agents can focus on high value tasks like closing deals",
+        "hypothesis": "And I haven't taken a sim toh allow for that. I'm Esther's sixth grade.",
+        "wer": 1.0769,
+        "cer": 0.7895,
+        "spelling_consistency": 1.0,
+        "english_preservation": 0.0
+      },
+      {
+        "clip": "clip_05_colloquial.wav",
+        "category": "clean",
+        "reference": "aur ye feature sach mein bahut zyada useful hone wala hai",
+        "hypothesis": "So now we are going toh show you the main focus of the main focus of the main focus of the main focus.",
+        "wer": 2.0909,
+        "cer": 1.3191,
+        "spelling_consistency": 1.0,
+        "english_preservation": 0.0
+      },
+      {
+        "clip": "clip_06_code_mixed.wav",
+        "category": "code_mixed",
+        "reference": "mujhe lagta hai ki video creation ab pehle se kaafi fast ho chuka hai",
+        "hypothesis": "Now we are going toh tell you about this. Obviously we cannot replace this.",
+        "wer": 1.0,
+        "cer": 0.9107,
+        "spelling_consistency": 1.0,
+        "english_preservation": 0.0
+      },
+      {
+        "clip": "clip_07_creator_speech.wav",
+        "category": "clean",
+        "reference": "aaj hum baat karenge ki kaise aap apne channel ki reach ko boost kar sakte ho",
+        "hypothesis": "Fookas were lmsp, local lmsp, bheem..",
+        "wer": 1.0,
+        "cer": 0.8387,
+        "spelling_consistency": 1.0,
+        "english_preservation": 0.0
+      },
+      {
+        "clip": "clip_08_noisy_ambient.wav",
+        "category": "noisy",
+        "reference": "lekin iske liye content quality aur audio clarity sabse zyada zaroori hai",
+        "hypothesis": "So, we are also working on a imagination model.",
+        "wer": 1.0,
+        "cer": 0.8065,
+        "spelling_consistency": 1.0,
+        "english_preservation": 0.0
+      },
+      {
+        "clip": "clip_09_casual_chat.wav",
+        "category": "code_mixed",
+        "reference": "bhai ye tool sach mein bilkul smooth work karta hai aur time bachaata hai",
+        "hypothesis": "So, my capability is a machine because of it can make around 6 -4.",
+        "wer": 1.0,
+        "cer": 0.85,
+        "spelling_consistency": 1.0,
+        "english_preservation": 0.0
+      },
+      {
+        "clip": "clip_10_english_heavy.wav",
+        "category": "english_heavy",
+        "reference": "timeline par captions automatically sync ho jaate hain without any manual delay",
+        "hypothesis": "Kerala 15 -20 days",
+        "wer": 1.0,
+        "cer": 0.8971,
+        "spelling_consistency": 1.0,
+        "english_preservation": 0.0
+      },
+      {
+        "clip": "clip_11_fast_convo.wav",
+        "category": "fast",
+        "reference": "agar aapko ye video pasand aayi toh like karo aur dosto ke saath share karna",
+        "hypothesis": "So, image in model kageo highlighter",
+        "wer": 1.0,
+        "cer": 0.8065,
+        "spelling_consistency": 1.0,
+        "english_preservation": 0.0
+      },
+      {
+        "clip": "clip_12_closing_notes.wav",
+        "category": "clean",
+        "reference": "next video mein milte hain ek naye feature aur update ke saath shukriya",
+        "hypothesis": "So, let mein tell you, let mein tell you, let mein tell you, let mein tell you.",
+        "wer": 1.2308,
+        "cer": 0.8475,
+        "spelling_consistency": 1.0,
+        "english_preservation": 0.0
+      }
+    ]
+  },
+  {
+    "label": "turbo + Raw",
+    "model": "mobiuslabsgmbh/faster-whisper-large-v3-turbo",
+    "use_spelling_layer": false,
+    "avg_wer": 1.0627,
+    "avg_cer": 0.8978,
+    "avg_spelling_consistency": 1.0,
+    "avg_english_preservation": 0.25,
+    "clips": [
+      {
+        "clip": "clip_01_clean_intro.wav",
+        "category": "clean",
+        "reference": "now what the main highlight of what the calling agent was is that",
+        "hypothesis": "\u0905\u092c what the main highlight about the calling agent was",
+        "wer": 0.3846,
+        "cer": 0.2642,
+        "spelling_consistency": 1.0,
+        "english_preservation": 1.0
+      },
+      {
+        "clip": "clip_02_feature_talk.wav",
+        "category": "english_heavy",
+        "reference": "ai is going to take over the mundane task of cold calling",
+        "hypothesis": "\u091a\u0932\u093e \u0930\u0939\u0947 \u0939\u0948\u0902 we are thinking of making it all basically \u092c\u093f\u0932\u094d\u0915\u0941\u0932 locally",
+        "wer": 1.0833,
+        "cer": 0.913,
+        "spelling_consistency": 1.0,
+        "english_preservation": 1.0
+      },
+      {
+        "clip": "clip_03_tech_english.wav",
+        "category": "english_heavy",
+        "reference": "scheduling appointments answering customer queries and all that stuff",
+        "hypothesis": "\u0905\u092a\u0915\u0947 \u0939\u092e\u0928\u0947 \u0938\u093f\u092e \u0928\u0947 \u0932\u093f\u090f \u0939\u0948 \u0909\u0938\u0915\u0947 \u0932\u093f\u090f \u0935\u0947 \u092c\u093f\u0938\u093f\u0915\u0932\u0940 \u0915\u0949\u0932\u0947\u091c \u0915\u0947 \u0932\u093f\u090f \u092a\u091c\u090f \u0917\u093e\u0930\u094d\u091f \u0938\u093e \u0915\u094b",
+        "wer": 1.8889,
+        "cer": 1.0,
+        "spelling_consistency": 1.0,
+        "english_preservation": 1.0
+      },
+      {
+        "clip": "clip_04_fast_pace.wav",
+        "category": "fast",
+        "reference": "so that human agents can focus on high value tasks like closing deals",
+        "hypothesis": "and I haven't taken a sim till now for that I'm asterisk say",
+        "wer": 1.0,
+        "cer": 0.7895,
+        "spelling_consistency": 1.0,
+        "english_preservation": 0.0
+      },
+      {
+        "clip": "clip_05_colloquial.wav",
+        "category": "clean",
+        "reference": "aur ye feature sach mein bahut zyada useful hone wala hai",
+        "hypothesis": "\u0935\u0947\u0938\u094d\u091f \u0915\u0949\u0930\u094d\u0932\u093f\u0902\u0917 \u0915\u0930\u0935\u093e \u092a\u0930 \u0930\u0939\u0947 \u0939\u0948\u0902 \u0938\u094b \u0905\u092d\u0940 \u091c\u094b \u0909\u0938\u0915\u093e \u092e\u0947\u0902 \u092b\u094b\u0915\u0938 \u0939\u092e\u093e\u0930\u093e",
+        "wer": 1.1818,
+        "cer": 1.0,
+        "spelling_consistency": 1.0,
+        "english_preservation": 0.0
+      },
+      {
+        "clip": "clip_06_code_mixed.wav",
+        "category": "code_mixed",
+        "reference": "mujhe lagta hai ki video creation ab pehle se kaafi fast ho chuka hai",
+        "hypothesis": "\u0905\u092c \u092f\u0939 \u0924\u092e\u0928\u094b\u0902 \u0938\u094d\u092e\u092f\u0932 \u090f\u0932\u092e \u092f\u0942\u091c \u0915\u0947 \u0939\u0948 \u0915\u094d\u0935\u0947\u0928 \u0915\u093e \u0905\u092c\u093f\u0938\u0932\u0940 \u0935\u0947 \u0915\u0928 \u0905\u091f \u0930\u093f\u092a\u094d\u0932\u0940\u091c \u0915\u094d\u0935\u0947\u0928",
+        "wer": 1.1429,
+        "cer": 1.0,
+        "spelling_consistency": 1.0,
+        "english_preservation": 0.0
+      },
+      {
+        "clip": "clip_07_creator_speech.wav",
+        "category": "clean",
+        "reference": "aaj hum baat karenge ki kaise aap apne channel ki reach ko boost kar sakte ho",
+        "hypothesis": "\u092e\u0947\u0930\u093e \u092b\u094b\u0915\u0938 \u0939\u0948 \u0935\u0939 \u0932\u0947\u0932\u092e\u094d\u0938 \u092a\u0930 \u0939\u0948 \u0932\u094b\u0915\u0932 \u0932\u0947\u0932\u092e\u094d\u0938 \u092a\u0930 \u092d\u0940 \u0939\u092e",
+        "wer": 1.0,
+        "cer": 1.0,
+        "spelling_consistency": 1.0,
+        "english_preservation": 0.0
+      },
+      {
+        "clip": "clip_08_noisy_ambient.wav",
+        "category": "noisy",
+        "reference": "lekin iske liye content quality aur audio clarity sabse zyada zaroori hai",
+        "hypothesis": "we are also working about on an image generation model",
+        "wer": 1.0,
+        "cer": 0.8065,
+        "spelling_consistency": 1.0,
+        "english_preservation": 0.0
+      },
+      {
+        "clip": "clip_09_casual_chat.wav",
+        "category": "code_mixed",
+        "reference": "bhai ye tool sach mein bilkul smooth work karta hai aur time bachaata hai",
+        "hypothesis": "\u0924\u094b \u091c\u094b \u092e\u0947\u0930\u0940 \u0915\u0948\u092a\u0948\u092c\u093f\u0932\u094d\u091f\u0940 \u091c\u0930 \u092e\u0947\u0936\u0940\u0928 \u0915\u0947 \u0938\u093e\u092c \u0938\u0947 \u0907\u091f \u0915\u0948\u0928 \u092e\u0947\u0915\u0930\u093e\u0909\u0902\u0921 6 .5 \u0924\u094b",
+        "wer": 1.0714,
+        "cer": 1.0,
+        "spelling_consistency": 1.0,
+        "english_preservation": 0.0
+      },
+      {
+        "clip": "clip_10_english_heavy.wav",
+        "category": "english_heavy",
+        "reference": "timeline par captions automatically sync ho jaate hain without any manual delay",
+        "hypothesis": "\u0924\u0947\u0915 \u0906\u0930\u0942\u0902\u0921 15 -20 \u0926\u0947\u0938",
+        "wer": 1.0,
+        "cer": 1.0,
+        "spelling_consistency": 1.0,
+        "english_preservation": 0.0
+      },
+      {
+        "clip": "clip_11_fast_convo.wav",
+        "category": "fast",
+        "reference": "agar aapko ye video pasand aayi toh like karo aur dosto ke saath share karna",
+        "hypothesis": "\u0924\u094b \u0907\u092e\u091c\u0928\u0947\u0936\u0928 \u092e\u094b\u0921\u0932 \u0915\u0947 \u091c\u094b \u0939\u093e\u0907\u0932\u093e\u0907\u091f \u0939\u0948 \u0935\u094b \u0939\u092e\u0928\u0947",
+        "wer": 1.0,
+        "cer": 1.0,
+        "spelling_consistency": 1.0,
+        "english_preservation": 0.0
+      },
+      {
+        "clip": "clip_12_closing_notes.wav",
+        "category": "clean",
+        "reference": "next video mein milte hain ek naye feature aur update ke saath shukriya",
+        "hypothesis": "\u0935\u0947 \u0926\u093f\u090f \u0935\u0938\u0932 \u0928\u0947\u091f\u0935\u0930\u094d\u0915 \u0935\u0932\u093e \u0932\u0932\u092e \u0928\u0940 \u0917\u0939\u0947\u0902\u0917\u093e \u0924\u0947\u0938 \u0905\u0917\u093e\u0928",
+        "wer": 1.0,
+        "cer": 1.0,
+        "spelling_consistency": 1.0,
+        "english_preservation": 0.0
+      }
+    ]
+  },
+  {
+    "label": "turbo + HinglishEngine",
+    "model": "mobiuslabsgmbh/faster-whisper-large-v3-turbo",
+    "use_spelling_layer": true,
+    "avg_wer": 1.0327,
+    "avg_cer": 0.8025,
+    "avg_spelling_consistency": 1.0,
+    "avg_english_preservation": 0.25,
+    "clips": [
+      {
+        "clip": "clip_01_clean_intro.wav",
+        "category": "clean",
+        "reference": "now what the main highlight of what the calling agent was is that",
+        "hypothesis": "ab what the main highlight about the calling agent was",
+        "wer": 0.3846,
+        "cer": 0.2642,
+        "spelling_consistency": 1.0,
+        "english_preservation": 1.0
+      },
+      {
+        "clip": "clip_02_feature_talk.wav",
+        "category": "english_heavy",
+        "reference": "ai is going to take over the mundane task of cold calling",
+        "hypothesis": "chalaa rahe hain we are thinking of making it all basically bilkul locally",
+        "wer": 1.0833,
+        "cer": 1.087,
+        "spelling_consistency": 1.0,
+        "english_preservation": 1.0
+      },
+      {
+        "clip": "clip_03_tech_english.wav",
+        "category": "english_heavy",
+        "reference": "scheduling appointments answering customer queries and all that stuff",
+        "hypothesis": "apake amane simm ne lie hain usake lie ve bisikalee ka\u0949lej ke lie pazet gaarshaa",
+        "wer": 1.6667,
+        "cer": 0.8689,
+        "spelling_consistency": 1.0,
+        "english_preservation": 1.0
+      },
+      {
+        "clip": "clip_04_fast_pace.wav",
+        "category": "fast",
+        "reference": "so that human agents can focus on high value tasks like closing deals",
+        "hypothesis": "and I haven't taken a sim till now for that I'm asterisk say",
+        "wer": 1.0,
+        "cer": 0.7895,
+        "spelling_consistency": 1.0,
+        "english_preservation": 0.0
+      },
+      {
+        "clip": "clip_05_colloquial.wav",
+        "category": "clean",
+        "reference": "aur ye feature sach mein bahut zyada useful hone wala hai",
+        "hypothesis": "vest ka\u0949rling karavaa par rahe hain so abhee jo usakaa mein phokas humara",
+        "wer": 1.1818,
+        "cer": 0.9787,
+        "spelling_consistency": 1.0,
+        "english_preservation": 0.0
+      },
+      {
+        "clip": "clip_06_code_mixed.wav",
+        "category": "code_mixed",
+        "reference": "mujhe lagta hai ki video creation ab pehle se kaafi fast ho chuka hai",
+        "hypothesis": "abhee tumanas mail elam yooj ke hai kvena ka obisalee bekanaa ripreej kvena",
+        "wer": 1.0,
+        "cer": 0.8571,
+        "spelling_consistency": 1.0,
+        "english_preservation": 0.0
+      },
+      {
+        "clip": "clip_07_creator_speech.wav",
+        "category": "clean",
+        "reference": "aaj hum baat karenge ki kaise aap apne channel ki reach ko boost kar sakte ho",
+        "hypothesis": "mera phokas hai wo lelams par hai lokal lelams par bhi hum",
+        "wer": 1.0,
+        "cer": 0.7742,
+        "spelling_consistency": 1.0,
+        "english_preservation": 0.0
+      },
+      {
+        "clip": "clip_08_noisy_ambient.wav",
+        "category": "noisy",
+        "reference": "lekin iske liye content quality aur audio clarity sabse zyada zaroori hai",
+        "hypothesis": "we are also working about on an image generation model",
+        "wer": 1.0,
+        "cer": 0.8065,
+        "spelling_consistency": 1.0,
+        "english_preservation": 0.0
+      },
+      {
+        "clip": "clip_09_casual_chat.wav",
+        "category": "code_mixed",
+        "reference": "bhai ye tool sach mein bilkul smooth work karta hai aur time bachaata hai",
+        "hypothesis": "toh jo meri capabilities ne mesheena ke saab se it can make around 640 achha aap",
+        "wer": 1.1429,
+        "cer": 0.8667,
+        "spelling_consistency": 1.0,
+        "english_preservation": 0.0
+      },
+      {
+        "clip": "clip_10_english_heavy.wav",
+        "category": "english_heavy",
+        "reference": "timeline par captions automatically sync ho jaate hain without any manual delay",
+        "hypothesis": "tek aaraund 15 -20 des",
+        "wer": 1.0,
+        "cer": 0.8676,
+        "spelling_consistency": 1.0,
+        "english_preservation": 0.0
+      },
+      {
+        "clip": "clip_11_fast_convo.wav",
+        "category": "fast",
+        "reference": "agar aapko ye video pasand aayi toh like karo aur dosto ke saath share karna",
+        "hypothesis": "toh imajaneshana modal ke jo haailaait hai wo hamane",
+        "wer": 0.9333,
+        "cer": 0.7581,
+        "spelling_consistency": 1.0,
+        "english_preservation": 0.0
+      },
+      {
+        "clip": "clip_12_closing_notes.wav",
+        "category": "clean",
+        "reference": "next video mein milte hain ek naye feature aur update ke saath shukriya",
+        "hypothesis": "ve die vasal netavark valaa lalam nee gahengaa tes agaana",
+        "wer": 1.0,
+        "cer": 0.7119,
+        "spelling_consistency": 1.0,
+        "english_preservation": 0.0
+      }
+    ]
+  }
+]

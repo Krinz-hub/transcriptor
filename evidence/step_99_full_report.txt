@@ -1,0 +1,123 @@
+COMPLETED / TASK_COMPLETED
+
+Comprehensive black-box study of `https://shabd.io/studio` (tested on guest sample project `https://shabd.io/studio#pmx2bhx1unsb34` and projects hub `https://shabd.io/studio`, plus the export signup redirect to `https://shabd.io/signup?next=%2Fstudio%23pmx2bhx1unsb34`).
+
+---
+
+### 1. Architecture, Styling Framework & Asset Inventory
+- **Frontend Stack**: Vanilla HTML5, CSS3 custom properties/stylesheets, and native ES Modules (`type="module"`), with zero React/Next.js/Remix/Tailwind/MUI/Radix runtime markers.
+- **Stylesheets (`<head>`)**:
+  - `/css/engine-fonts.css` (`@font-face` declarations loading `.woff2` fonts from `/fonts/*`)
+  - `/css/studio.css` (imports `/css/tokens.css`, `/css/components.css`, `/css/base.css`)
+  - `/css/studio-build.css`, `/css/studio-edits.css`, `/css/studio-shell.css`, `/css/help.css`
+  - External Google Identity Services stylesheet: `https://accounts.google.com/gsi/style`
+- **Loaded JS ES Modules (observed via network requests, HTTP 200)**:
+  - **Caption/Render Engine (`/engine/`)**: `hinglish-lexicon.js`, `english-phonetic.js`, `english-detector.js`, `translit.js`, `templates.js`, `engine.js`, `exact.js`, `reels.js`, `spatial.js`, `mov.js`, `typo.js`
+  - **Engine UI (`/engine-ui/`)**: `editor.js`
+  - **Studio App (`/js/studio/`)**: `app.js`, `store.js`, `media.js`, `cuts.js`, `enhancements.js`, `sfx.js`, `edits.js`, `extras.js`, `transcribe.js`, `style.js`, `wave.js`, `subtitles.js`
+  - **Shared / Auth / Vendor (`/js/`)**: `handoff.js`, `sample.js`, `owner.js`, `onetap.js`, `help.js`, `vendor/mediabunny.min.mjs` (client-side video/MP4/MOV muxing & encoding)
+- **Storage, Service Workers, Globals & Source Maps (Sandbox Boundary Note)**:
+  - The browser tool executes inside an isolated Web Worker where `page.evaluate`, `localStorage`, `sessionStorage`, `document.cookie`, `indexedDB`, `navigator.serviceWorker`, and `window.*` inspection are disabled by the tool sandbox, and `<script>` tags are stripped from `page.content()`.
+  - **Observable persistence & runtime evidence**:
+    - Projects (`Sample clip`) and custom styles (`Test Spec Style`) persist locally in the browser across navigations (`#projectsEmpty` states: *"Projects you start appear here, saved in this browser"*), and video files remain local (*"It stays on your device: only its sound goes out to be transcribed"*), consistent with IndexedDB/localStorage backed by `/js/studio/store.js`.
+    - No service worker script or `.map` source map files were requested in network traffic.
+    - CSP header (`default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://sdk.cashfree.com https://accounts.google.com/gsi/client https://www.clarity.ms https://*.clarity.ms`) indicates WASM support (for client-side media processing), Google One Tap/GSI, Cashfree payments, and optional Microsoft Clarity (`clarity: ""` in `/api/status`).
+
+---
+
+### 2. Visual Layout & Component Tree
+
+#### A. Landing / Projects Hub (`https://shabd.io/studio`, `body.studio-body.guest-try`)
+- **Header (`<header>`)**: Brand link (`shabd.io`), Main navigation (`Templates`, `Plugin`, `Pricing`, `How it works`, `FAQ`, `Log in`).
+- **Sidebar (`aside.home-side`, `#acctCard`)**: Guest/Account card (`#acctName`, `#acctPlan` `/app/account`, `#acctLeft`: *"Try one video up to 1 minute free, no sign-up. Sign up when you download it."*, `#acctCta` `/signup?next=/studio`), `#serverStatus[role="status"]`.
+- **Main (`section#home`)**:
+  - Dropzone (`div#drop[role="button"]`): `+ New project`, hint: *"Choose a video, or drop it here: MP4, MOV, WebM, MKV, up to 2.5 GB"*.
+  - 3-step guide (`ol.guest-steps`): `1 Choose a video` → `2 Captions in about a minute` → `3 Pick a look, download`.
+  - Sample CTA (`button#btnSampleTop`): `See it on a sample clip first`.
+  - Projects list (`#homeProjects`, `ol#projectList`): Row button (`Sample clip · 0:14, 12 captions, Italic Punch · Edited today 02:24`) + `Delete Sample clip` button.
+
+#### B. Studio Editor (`body.studio-body.guest-try.in-editor.in-project`, `#editor[data-panel="captions|templates|customise|sounds|ai|settings"]`)
+- **Top Bar**: `Projects` button (`#barProject` back to hub), editable project title `<input>` (`#projectName`), save status indicator (`Saved`), `Help` button, `Keyboard shortcuts` button, `Use my video` button, `Export` primary button.
+- **Left Tool Rail (`#rail`, `nav[aria-label="Editor tools"]`)**:
+  - 6 tabs (`button[data-p="..."]`): `Captions` (`captions`), `Templates` (`templates`), `Customise` (`customise`), `Sounds` (`sounds`), `AI soon` (`ai`), `Settings` (`settings`).
+  - **Responsive Mobile (`393px` width)**: Rail moves to a fixed bottom 5-tab bar (`Captions`, `Templates`, `Customise`, `Sounds`, `Settings`), stage stacks vertically above a collapsible panel drawer, and timeline hides zoom/speed/shortcut clutter.
+- **Resizable Left Panel (`<aside>` / `[role="tabpanel"]`) + `separator "Resize the panel"`**
+- **Center Video Stage**:
+  - Multi-layer canvas stack (`#videoCanvas`, `#capCanvas`, `#blendCanvas`, `#overlayCanvas`) with `title="Click a caption to move or resize it, double-click to retype it"`.
+  - Floating `"What moves"` toggle: `All captions` / `Only this one`.
+  - Frame controls (`group "Frame"`):
+    - `Aspect ratio`: `Original ratio`, `9:16 Reels`, `1:1 Square`, `4:5 Portrait`, `16:9 YouTube`
+    - `Video framing`: `Fit`, `Fill`, `Blur background`
+    - `Safe zone` toggle button
+    - `Preview zoom`: `Zoom out` (`−`), `100%` reset, `Zoom in` (`+`)
+- **Bottom Timeline & Transport (`separator "Resize the timeline"`)**:
+  - Edit toolbar: `Split` (`S`), `Delete` (`Delete`, disabled until a video piece or picture is picked), `Add a picture on the video` (`input#imageInput`, `accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"`).
+  - Transport: `Play` (`Space`), timecode (`0:00.8 · 0:14`), `Playback speed` (`0.5×`, `0.75×`, `1×`, `1.5×`, `2×`), `Timeline zoom` slider (`1`+), `Undo`/`Redo` (`Ctrl+Z` / `Ctrl+Y`), `Mute` (`M`).
+  - Timeline tracks (`#tlInner`, `role="slider"[aria-label="Timeline"]`):
+    - `#tlRuler` (seconds scale), `canvas#thumbStrip` (video frame strip), `#tlBlocks` (`button.tl-block[data-i]` positioned via CSS vars `--x`, `--w`), `canvas#waveform` (audio waveform), `#tlSfx` (placed SFX pills with `Remove this sound` `×`).
+
+---
+
+### 3. Studio Features, Controls & State Machine
+
+1. **Captions Panel (`data-p="captions"`)**:
+   - Header: count (`12 captions`), `+ Add` (inserts at playhead gap; if caption already active at playhead, shows toast *"A caption is already on screen here. Move the playhead to a gap, or edit this one."*), `Import` (`input#importSubs`, `accept=".srt,.vtt,text/vtt"`).
+   - `Find & replace` (`#findPanel`, `Ctrl+F`): `#findText`, `#replaceText`, checkbox `#rememberSpelling` ("Remember this spelling"), `#replaceAll`, `output#findCount`, `#clearSpellings`.
+   - Caption List (`#capList`): Each row shows start–end time buttons (`0:00.2 – 0:00.9`), `Caption options` (`⋯` -> `.wmenu.cap-menu` with `data-i`: `pencil` Edit text, `brush` Style this line, `smile` Add or change emoji, `cut` Split into two lines, `up` Join with line above, `down` Join with line below, `trash` Delete line), and clickable word buttons (word popover: highlight, edit, new line, delete, word colour, start/end at playhead).
+2. **Templates Panel (`data-p="templates"`)**:
+   - Collapsible `My styles (N)` section (populated immediately on saving a custom style).
+   - Category filter chips: `All 109`, `Pro 79`, `Signature 8`, `Clean 37`, `Bold 24`, `Serif 21`, `Script 7`, `Creator 6`, `Cinematic 3`, `Real Estate 3`, `Recent 1`.
+   - Tiered collapsible sections (`Pro templates 76`, `Clean 7`, `Bold 5`, `Serif 3`, `Creator 6`, `Cinematic 2`, `Real Estate 3`) with live thumbnail previews and `pro` / `studio` badges (*"free to try, exporting it needs the Pro or Studio plan"*). Default sample template: `Italic Punch`.
+3. **Customise Panel (`data-p="customise"`, `#tabCustom`)**:
+   - **Video extras** (project-wide): `#hookText`, `#hookStyle` (`white`, `lime`, `text`), `#hookDur` (`1–8` step `0.5`, default `3s`), `#progressOn` + `#progressColor` (`#d4ff3f`), `#emojiPos` (`above` / `below`), `#speakerSwitch` ("Colour by speaker").
+   - **Text**: `Font` (105 options: `Template font` + 104 web/system fonts including Devanagari/Indic like `Teko`, `Rozha One`, `Kalam`, `Yatra One`, `Khand`, `Baloo 2`, `Tiro Devanagari Hindi`, `Amita`), `Keyword font` (105 options + quick-pair chips `Playfair Display`, `Anton`, `Great Vibes`), `Letters` (Default / `UPPERCASE` / `lowercase` / `Capitalise Each Word`), `Text align` (Template / Left / Centre / Right), `Key words start with a capital`, `Size` (`50–170%` step `5`), `Leave out punctuation`.
+   - **Colours**: `text fill`, `active fill`, `emph fill`, `Gradient` toggle + `grad a`/`grad b` + 15 preset gradient chips (`Apple Blue`, `Aqua`, `Royal Gold`, `Deep Gold`, `Lemon`, `Saffron`, `Copper`, `Ember`, `Sunset`, `Blur Pink`, `Rose`, `Mint`, `Lime`, `Lilac`, `Silver`), `Gradient and glow on` (`Key words` / `All words`), `Key word box` + `kw box color`.
+   - **Effects**: `Glow` (`0–200%` step `5`), `Shadow` (`0–200%` step `5`), `Outline` (`0–4` step `0.25` + `stroke color`), `Background box` + `box color`.
+   - **Spacing**: `Letters` (`-10..20` step `1`), `Words` (`50–200%` step `5`), `Lines` (`70–160%` step `5`).
+   - **Motion**: `Entrance` (10 options: Fade in, Pop, Bounce, Slide up/down/in from right, Zoom in/out, Drop), `Exit` (6 options), `Speed` (`50–200%` step `10`, `0.5×–2.0×`), `Animation` (`[data-key="anim"]`, 56 presets including base, `TextEvo · PRO`, `Akshat · PRO`, `Vasu · PRO`).
+   - **Position**: Quick chips (`Top`, `Middle`, `Shorts safe`, `Bottom`, `Centre`), `Up and down` (`8–95`), `Left and right` (`10–90`), `Words above`/`Words below` alignment + offset sliders, `Line 1/Line 2 X & Y` (`-50..50`).
+   - **Personal Style & Fonts**: `#styleName` (`maxlength="50"`), `#saveStyle`, `#uploadFont` (`accept=".ttf,.otf,.woff,.woff2"`, up to 10 MB; limits: Creator 5, Pro 10, Studio 20), `#pickColour` (eyedropper), `#btnReset`.
+4. **Sounds Panel (`data-p="sounds"`, `#tabSounds`)**:
+   - 627 CC0 sound effects loaded from `/sfx/lib.json`.
+   - Category chips (`#sfxCats`): `All`, `UI`, `Transition`, `Impact`, `Bells`, `Fun`, `Jingles`, `Sci-fi`, `Foley`.
+   - `#sfxSearch`, `#sfxVolume` (`0–100` step `5`, default `80`), draggable `li.sfx-item` with `▶` preview and `+` add-at-playhead.
+5. **AI Soon (`data-p="ai"`, `#tabSoon`)**:
+   - Static roadmap panel (`"Coming to Shabd"`): `AI videos`, `B-roll`, `AI hooks`, `Smooth zoom`.
+6. **Settings Panel (`data-p="settings"`, `#capTools`)**:
+   - **Captions**: `Words per line` segmented group (`1–7`, default `4`), `Highlight key words`, `Emoji`, `Line length` (`#maxChars`: `0` Auto, `14` Short, `20` Medium, `30` Long).
+   - **Clean up**: `No fillers` (`#fillersSwitch`), `Cut pauses` (`#cutPauses`: `off`, `natural`, `tight` — cuts silences from playback and MP4), `Hide bad words` (`#censorSwitch`).
+   - **Text**: `Script` (`#scriptSwitch`: `roman` Roman Hinglish / `original` As spoken), `Timing` (`#shiftMs`: `-500..500 ms` step `20`).
+7. **Keyboard Shortcuts (`#keysDialog`, 14 documented)**:
+   - `Space`: Play/pause | `←` / `→`: ±1s (`+Shift`: ±5s) | `,` / `.`: Prev/next caption | `M`: Mute | `S`: Split video | `Click` (below ruler): Pick video piece | `Delete`: Delete picked piece or picture | `Shift+S`: Split caption | `N`: Add caption | `Double-click`: Retype caption | `Ctrl+scroll`: Zoom timeline | `Ctrl+Z` / `Ctrl+Y` / `Ctrl+Shift+Z`: Undo/Redo | `Ctrl+E`: Export | `Ctrl+F`: Find & replace.
+8. **Help Popover (`Need help?`)**:
+   - Links to `/how-it-works`, `/pricing`, `/plugin`, `/faq`, `/ideas`, plus inline email support form (name, email, message) and `mailto:support@shabd.io`.
+
+---
+
+### 4. Export Flow & Options (`dialog#exportDialog`)
+- **Format Radio Options (`input[type="radio"][name="fmt"]`)**:
+  1. `Video with captions` (`MP4, H.264, the original sound`) — client-side render note: *"Your computer renders it. Keep this tab open until it finishes. Free exports carry a small shabd.io mark in the corner."*
+  2. `Captions only, transparent` (`.mov` overlay for Premiere/Resolve/Final Cut) — hides `#mp4Opts`; note warns inverting words export as plain white.
+  3. `Subtitle file` (`.srt`) — hides `#mp4Opts`; note: *"Plain timed text, without the template's look."*
+  4. `Web subtitles` (`.vtt`)
+  5. `Transcript` (`.txt`, words without times)
+- **Conditional Controls**:
+  - `#rangeOn` ("Only a part of the video") reveals `#rangeOpts` (`#rangeFrom` placeholder `0:00`, `#rangeTo` placeholder `end`).
+  - `#mp4Opts` (visible for MP4): `#outSize` (`0` Same as the video, `1080` 1080p disabled for sample/guest, `720` 720p) and `#outQuality` (`high`, `max` Best, `small` Smaller file).
+- **Guest Gate (`#exportUpsell`)**: Prompts *"Your captions are ready — Sign up free to download them"* with `#googleExport` and `#btnExportGo` (`Sign up with email`), which navigates to `https://shabd.io/signup?next=%2Fstudio%23pmx2bhx1unsb34` (offering Google OAuth `/api/auth/google` or Email/Name/Password 10–128 chars + 18+/ToS checkbox).
+
+---
+
+### 5. Network Traffic & API Contracts
+- **REST / JSON Endpoints (same-origin `https://shabd.io`, HTTP 200, `cache-control: no-store`)**:
+  - `GET /api/status` -> `{"transcription":true,"plugin":true,"version":"0.1.0","premiumTemplates":[...78 ids...],"clarity":"","studioTemplates":[...27 ids...],"supportChat":false}`
+  - `GET /api/auth/me` -> `{"guest":{"blocked":"","seconds":60,"free":2},"user":null,"google":true,"googleClient":"387278612082-fqv484pbsglg8a88149l4irh7tipm9tn.apps.googleusercontent.com","emailDelivery":true,"billing":true,"admin":false,"phone":"","usage":null,"premium":false,"premiumTemplates":[...],"studio":false,"studioTemplates":[...],"mustConfirm":false}`
+  - `POST /api/step` -> `Content-Type: application/json`, funnel/telemetry step tracking (`200 OK`).
+  - `GET /api/auth/google?next=...` -> Google OAuth entry link on signup page.
+- **Static Data & Media Contracts**:
+  - `GET /media/reel-3.json` -> ElevenLabs Scribe v2 word-level transcript schema: `{"model":"scribe_v2","language_code":"hin","text":"...","words":[{"text":"...","start":0.18,"end":0.58,"type":"word"|"spacing"},...]}`.
+  - `GET /media/reel-3.mp4?v=2` -> Sample clip video stream.
+  - `GET /sfx/lib.json` -> Array of 627 sound entries: `[{"id":"k_if_back_001","name":"Back 1","cat":"ui","tags":"back interface ui button","file":"lib/k_if_back_001.mp3"}, ...]`.
+  - `GET /sfx/sounds.json` -> Legacy/short SFX map (`{"boom":"boom.ogg","bubble":"bubble.ogg",...,"tick":"tick.ogg"}`).
+  - `GET /fonts/*.woff2` -> Dynamically loaded variable and static web fonts as templates/styles are previewed.
+- **Protocol**: Standard REST JSON over HTTPS (Hostinger `hcdn`); no GraphQL, WebSocket, or SSE connections were opened during editor/project inspection.

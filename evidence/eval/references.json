@@ -1,0 +1,62 @@
+[
+  {
+    "clip": "clip_01_clean_intro.wav",
+    "category": "clean",
+    "transcript": "now what the main highlight of what the calling agent was is that"
+  },
+  {
+    "clip": "clip_02_feature_talk.wav",
+    "category": "english_heavy",
+    "transcript": "ai is going to take over the mundane task of cold calling"
+  },
+  {
+    "clip": "clip_03_tech_english.wav",
+    "category": "english_heavy",
+    "transcript": "scheduling appointments answering customer queries and all that stuff"
+  },
+  {
+    "clip": "clip_04_fast_pace.wav",
+    "category": "fast",
+    "transcript": "so that human agents can focus on high value tasks like closing deals"
+  },
+  {
+    "clip": "clip_05_colloquial.wav",
+    "category": "clean",
+    "transcript": "aur ye feature sach mein bahut zyada useful hone wala hai"
+  },
+  {
+    "clip": "clip_06_code_mixed.wav",
+    "category": "code_mixed",
+    "transcript": "mujhe lagta hai ki video creation ab pehle se kaafi fast ho chuka hai"
+  },
+  {
+    "clip": "clip_07_creator_speech.wav",
+    "category": "clean",
+    "transcript": "aaj hum baat karenge ki kaise aap apne channel ki reach ko boost kar sakte ho"
+  },
+  {
+    "clip": "clip_08_noisy_ambient.wav",
+    "category": "noisy",
+    "transcript": "lekin iske liye content quality aur audio clarity sabse zyada zaroori hai"
+  },
+  {
+    "clip": "clip_09_casual_chat.wav",
+    "category": "code_mixed",
+    "transcript": "bhai ye tool sach mein bilkul smooth work karta hai aur time bachaata hai"
+  },
+  {
+    "clip": "clip_10_english_heavy.wav",
+    "category": "english_heavy",
+    "transcript": "timeline par captions automatically sync ho jaate hain without any manual delay"
+  },
+  {
+    "clip": "clip_11_fast_convo.wav",
+    "category": "fast",
+    "transcript": "agar aapko ye video pasand aayi toh like karo aur dosto ke saath share karna"
+  },
+  {
+    "clip": "clip_12_closing_notes.wav",
+    "category": "clean",
+    "transcript": "next video mein milte hain ek naye feature aur update ke saath shukriya"
+  }
+]

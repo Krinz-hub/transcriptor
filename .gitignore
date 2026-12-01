@@ -1,0 +1,21 @@
+# Python virtual environments & caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Large media uploads, exports, and runtime audio files
+data/media_uploads/
+data/exports/
+data/*.wav
+data/projects/up_*.json
+
+# Root-level debug renders, frames, and test media
+/*.png
+/*.mov
+/*.wav
+/export_headers*.txt
+
+# macOS metadata
+.DS_Store
