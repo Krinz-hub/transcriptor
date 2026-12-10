@@ -7,23 +7,23 @@ Uses faster-whisper with VAD and word-level timestamps, passing output through H
 import os
 import wave
 import numpy as np
-from typing import Dict, List, Any, Optional
+from typing import Dict, List, Any, Optional, Callable
 
 from faster_whisper import WhisperModel
-from src.asr.audio_utils import extract_audio_wav, get_media_metadata
+from src.asr.audio_utils import (
+    extract_audio_wav,
+    get_media_metadata,
+    compute_loudness_curve,
+    align_words_to_acoustic_flow,
+)
 from src.asr.hinglish_engine import HinglishEngine
 from src.asr.validator import MultiStageValidator
 
 
 DEFAULT_ASR_MODEL = "mobiuslabsgmbh/faster-whisper-large-v3-turbo"
 HINGLISH_CODE_MIXED_PROMPT = (
-    "So hi guys, this video is basically my LinkedIn rewind for the last one and a half months. "
-    "Main last 1-1.5 mahine se koi projects upload nahi kar raha hoon, shayad 2 mahine bhi ho gaye hon. "
-    "Kyunki mera jo main focus tha is time pe projects pe tha, lekin posting pe nahi tha, kyunki main bade projects kar raha tha. "
-    "And bade projects mein mera research work bhi chal raha tha. Research work matlab main khud seekhna chah raha tha ki scratch se cheezein kaise hoti hain. "
-    "Maine transformers seekhe, LLMs seekhe, RAG seekha. Local Qwen Organizer LLM, fine-tuned model, 1200 MB VRAM, GPU. "
-    "multimodal orchestrator, intent router, intent classifier, Unity 6.0 game engine, Claude MCP Blender, API services, DGX Spark lab, SFT, Asterisk IP calling agent, PIET Playwright, "
-    "GAN, diffusion networks, DALL-E UNet rescaling 1080p, Raspberry Pi robot, GitHub repo captions."
+    "Haan ji dosto, aaj ke video mein hum discuss karenge ki ye system practically kaise kaam karta hai. "
+    "So basically jab Hindi aur English mix hoti hai, clear Roman Hinglish aur accurate English spelling dono preserve honi chahiye."
 )
 ENGLISH_INITIAL_PROMPT = "Hello everyone, this is an English video."
 
@@ -76,7 +76,8 @@ class LocalTranscriber:
         words_per_line: int = 4,
         max_chars: int = 0,
         enable_validation: bool = True,
-        use_small_model: bool = True
+        use_small_model: bool = True,
+        progress_callback: Optional[Callable[[str, str, Optional[float]], None]] = None
     ) -> Dict[str, Any]:
         """
         Extracts audio, transcribes with faster-whisper, and applies HinglishEngine
@@ -84,61 +85,123 @@ class LocalTranscriber:
         Returns payload matching ElevenLabs Scribe v2 schema (Spec Section 5.3)
         plus structured caption blocks for the timeline.
         """
+        def report_progress(stage: str, detail: str, pct: Optional[float] = None):
+            if progress_callback:
+                try:
+                    progress_callback(stage, detail, pct)
+                except Exception:
+                    pass
+
         target_model = model_name or self.default_model
-        
+        short_model = target_model.split("/")[-1]
+
         # 1. Extract audio WAV
+        report_progress("Extracting Audio", "Extracting 16kHz mono WAV audio...", 5.0)
         base_dir = os.path.dirname(media_path)
         base_name = os.path.splitext(os.path.basename(media_path))[0]
         temp_wav_path = os.path.join(base_dir, f"{base_name}_temp_16k.wav")
         extract_audio_wav(media_path, temp_wav_path)
 
         try:
-            # 2. Load audio samples
+            # 2. Load audio samples and compute frame-level perceptual loudness for acoustic alignment
+            report_progress("Analyzing Audio", "Computing acoustic loudness curve...", 12.0)
             audio_samples = load_audio_numpy(temp_wav_path)
-            
-            # 3. Transcribe with Whisper (strictly task='transcribe' to prevent translating Hindi to English)
-            is_hinglish = language_hint in ("hi", "hinglish", None, "auto")
-            whisper_lang = "hi" if is_hinglish else "en"
-            initial_prompt = HINGLISH_CODE_MIXED_PROMPT if is_hinglish else ENGLISH_INITIAL_PROMPT
+            loudness = compute_loudness_curve(temp_wav_path, hop_sec=0.010, win_sec=0.025)
 
+            # 3. Transcribe with Whisper (auto-detect for code-mixed Hinglish avoids forced-Devanagari mangling)
+            is_hinglish = language_hint in ("hi", "hinglish", None, "auto")
+            whisper_lang = None if is_hinglish else "en"
+            initial_prompt = HINGLISH_CODE_MIXED_PROMPT if is_hinglish else ENGLISH_INITIAL_PROMPT
+            if user_dictionary:
+                dict_terms = ", ".join(list(dict.fromkeys(user_dictionary.values()))[:25])
+                if dict_terms:
+                    initial_prompt = f"{initial_prompt} Vocabulary: {dict_terms}."
+
+            report_progress("Loading Model", f"Loading {short_model}...", 18.0)
             model = get_whisper_model(target_model)
+            report_progress("Transcribing Speech", f"Transcribing speech with {short_model}...", 22.0)
             segments, info = model.transcribe(
                 audio_samples,
                 language=whisper_lang,
                 task="transcribe",
                 initial_prompt=initial_prompt,
                 vad_filter=True,
-                vad_parameters=dict(min_silence_duration_ms=250),
+                vad_parameters=dict(min_silence_duration_ms=220, speech_pad_ms=120),
                 word_timestamps=True,
-                beam_size=1,
-                condition_on_previous_text=False
+                beam_size=5,
+                best_of=5,
+                temperature=[0.0, 0.2, 0.4],
+                compression_ratio_threshold=2.2,
+                log_prob_threshold=-1.0,
+                no_speech_threshold=0.55,
+                condition_on_previous_text=True
             )
 
-            # 4. Extract raw word tokens with spacing
+            # 4. Extract raw word tokens & refine boundaries using acoustic speech flow
+            total_dur = float(info.duration) if (info and getattr(info, "duration", 0)) else (len(audio_samples) / 16000.0)
             raw_words = []
-            full_text_parts = []
-            
+            prev_end = 0.0
+
             for segment in segments:
-                for w in segment.words:
+                seg_words = [w for w in (segment.words or []) if w.word and w.word.strip()]
+                if not seg_words:
+                    continue
+
+                seg_start = max(prev_end, float(seg_words[0].start))
+                seg_end = max(seg_start + 0.06 * len(seg_words), float(seg_words[-1].end))
+                if total_dur > 0:
+                    asr_frac = min(1.0, seg_end / total_dur)
+                    report_progress(
+                        "Transcribing & Aligning",
+                        f"Transcribing speech ({int(round(asr_frac * 100))}% · {seg_end:.1f}s / {total_dur:.1f}s)...",
+                        22.0 + asr_frac * 58.0
+                    )
+
+                aligned_tokens = align_words_to_acoustic_flow(
+                    seg_start,
+                    seg_end,
+                    [w.word.strip() for w in seg_words],
+                    loudness,
+                    hop_sec=0.010,
+                    min_word_dur=0.06,
+                    vad_silence_trim=True
+                )
+
+                for idx, w in enumerate(seg_words):
                     word_str = w.word.strip()
-                    if not word_str:
-                        continue
-                    full_text_parts.append(word_str)
+                    w_s = float(w.start)
+                    w_e = float(w.end)
+                    if idx < len(aligned_tokens):
+                        a_s = aligned_tokens[idx]["start"]
+                        a_e = aligned_tokens[idx]["end"]
+                        # Blend Whisper cross-attention timing (45%) with acoustic speech energy flow (55%)
+                        if seg_start <= w_s <= w_e <= seg_end + 0.15:
+                            blended_s = 0.45 * w_s + 0.55 * a_s
+                            blended_e = 0.45 * w_e + 0.55 * a_e
+                        else:
+                            blended_s, blended_e = a_s, a_e
+                    else:
+                        blended_s, blended_e = w_s, w_e
+
+                    blended_s = max(prev_end, round(blended_s, 3))
+                    blended_e = max(blended_s + 0.05, round(blended_e, 3))
+                    prev_end = blended_e
+
                     raw_words.append({
                         "text": word_str,
-                        "start": round(float(w.start), 3),
-                        "end": round(float(w.end), 3),
+                        "start": blended_s,
+                        "end": blended_e,
                         "type": "word"
                     })
-                    # Scribe v2 spacing token
                     raw_words.append({
                         "text": " ",
-                        "start": round(float(w.end), 3),
-                        "end": round(float(w.end) + 0.02, 3),
+                        "start": blended_e,
+                        "end": blended_e,
                         "type": "spacing"
                     })
 
             # 5. Process through HinglishEngine
+            report_progress("Hinglish Cleanup", "Normalizing Hinglish & English spellings...", 83.0)
             engine = HinglishEngine(project_dictionary=user_dictionary)
             processed_words = engine.process_words(
                 raw_words,
@@ -151,6 +214,7 @@ class LocalTranscriber:
             # 6. Apply Multi-Stage Validation Pipeline (Lexicon + Small 0.5B Model + Invariants)
             validation_report_dict = {}
             if enable_validation:
+                report_progress("AI Validation", "Running 5-stage spelling & timestamp verification...", 90.0)
                 validator = MultiStageValidator(
                     user_dictionary=user_dictionary,
                     use_small_model=use_small_model
@@ -169,6 +233,7 @@ class LocalTranscriber:
             pauses = engine.detect_pauses(processed_words, pause_threshold_sec=0.3)
 
             # 8. Chunk into caption blocks for the timeline
+            report_progress("Building Timeline", "Chunking captions onto timeline...", 97.0)
             caption_blocks = engine.chunk_into_caption_blocks(
                 processed_words,
                 words_per_line=words_per_line,

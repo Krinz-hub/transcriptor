@@ -81,7 +81,6 @@ PHRASE_REPLACEMENTS = [
     (["lokal", "ejana"], ["local", "agentic"]),
     (["ejana", "tek", "vaale"], ["agentic", "tech", "wale"]),
     (["ejana", "tek"], ["agentic", "tech"]),
-    (["tem", "posht"], ["team", "post"]),
     (["alolam", "spa.d"], ["LLM", "speed"]),
     (["alolam", "spad"], ["LLM", "speed"]),
     (["hum", "lokal", "llm"], ["hum", "local", "LLM"]),
@@ -275,21 +274,31 @@ class HinglishEngine:
 
     @staticmethod
     def _apply_phrase_fixes(words: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-        word_indices = [i for i, w in enumerate(words) if w.get('type') == 'word']
         for pat, rep in PHRASE_REPLACEMENTS:
+            word_indices = [i for i, w in enumerate(words) if w.get('type') == 'word']
             plen = len(pat)
             i = 0
+            to_drop = set()
             while i <= len(word_indices) - plen:
                 sub = [re.sub(r'[^\w]', '', words[word_indices[i + k]]['text'].lower()) for k in range(plen)]
                 if sub == pat:
+                    last_kept_idx = None
                     for k in range(plen):
                         idx = word_indices[i + k]
                         orig = words[idx]['text']
                         punct = ''.join([c for c in orig if not c.isalnum()])
-                        words[idx]['text'] = rep[k] + (punct if punct else '')
+                        if k < len(rep):
+                            words[idx]['text'] = rep[k] + (punct if punct else '')
+                            last_kept_idx = idx
+                        else:
+                            if last_kept_idx is not None:
+                                words[last_kept_idx]['end'] = max(words[last_kept_idx]['end'], words[idx]['end'])
+                            to_drop.add(idx)
                     i += plen
                 else:
                     i += 1
+            if to_drop:
+                words = [w for idx, w in enumerate(words) if idx not in to_drop]
         return words
 
     @staticmethod
@@ -316,11 +325,14 @@ class HinglishEngine:
     def chunk_into_caption_blocks(
         words: List[Dict[str, Any]],
         words_per_line: int = 4,
-        max_chars: int = 0
+        max_chars: int = 0,
+        pause_threshold_sec: float = 0.30,
+        break_on_punct: bool = True
     ) -> List[Dict[str, Any]]:
         """
         Chunks word tokens into discrete caption lines with start and end bounds
         for the timeline track and captions panel.
+        Splits on word count, character budget, natural speech pauses, and sentence punctuation.
         """
         word_tokens = [w for w in words if w.get("type") == "word"]
         if not word_tokens:
@@ -335,10 +347,17 @@ class HinglishEngine:
             w_len = len(w_text) + 1  # text + space
 
             should_split = False
-            if len(current_chunk) >= words_per_line:
-                should_split = True
-            elif max_chars > 0 and current_chars + w_len > max_chars and len(current_chunk) > 0:
-                should_split = True
+            if current_chunk:
+                prev_w = current_chunk[-1]
+                gap = w.get("start", 0.0) - prev_w.get("end", 0.0)
+                if len(current_chunk) >= words_per_line:
+                    should_split = True
+                elif max_chars > 0 and current_chars + w_len > max_chars:
+                    should_split = True
+                elif pause_threshold_sec > 0 and gap >= pause_threshold_sec:
+                    should_split = True
+                elif break_on_punct and prev_w.get("text", "").rstrip().endswith((".", "?", "!")):
+                    should_split = True
 
             if should_split:
                 blocks.append({

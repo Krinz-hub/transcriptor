@@ -147,12 +147,57 @@ class StudioApp {
     const modal = document.getElementById('uploadProgressModal');
     const statusTitle = document.getElementById('uploadStatusTitle');
     const statusDesc = document.getElementById('uploadStatusDesc');
+    const progressFill = document.getElementById('uploadProgressFill');
+    const stepsEl = document.getElementById('uploadStatusSteps');
+
+    const mapStepBucket = (key) => {
+      if (key === 'uploading' || key === 'saving' || key === 'metadata') return 'uploading';
+      if (key === 'proxy') return 'proxy';
+      if (key === 'audio') return 'audio';
+      if (key === 'asr') return 'asr';
+      return 'validate';
+    };
+
+    const setModalProgress = (stepKey, title, desc, pct) => {
+      if (statusTitle && title) statusTitle.textContent = title;
+      if (statusDesc && desc) statusDesc.textContent = desc;
+      if (progressFill && typeof pct === 'number' && !Number.isNaN(pct)) {
+        progressFill.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+      }
+      if (stepsEl) {
+        const bucketOrder = ['uploading', 'proxy', 'audio', 'asr', 'validate'];
+        const activeBucket = stepKey === 'done' ? 'done' : mapStepBucket(stepKey || 'uploading');
+        const activeIdx = activeBucket === 'done' ? bucketOrder.length : bucketOrder.indexOf(activeBucket);
+        stepsEl.querySelectorAll('[data-step]').forEach((row) => {
+          const idx = bucketOrder.indexOf(row.dataset.step);
+          const baseLabel = row.dataset.baseLabel || row.textContent.replace(/^[✓▶○]\s*/, '');
+          row.dataset.baseLabel = baseLabel;
+          if (idx < activeIdx) {
+            row.textContent = `✓ ${baseLabel}`;
+            row.style.color = '#86efac';
+            row.style.fontWeight = '600';
+          } else if (idx === activeIdx) {
+            row.textContent = `▶ ${baseLabel}`;
+            row.style.color = 'var(--accent, #D4FF3F)';
+            row.style.fontWeight = '700';
+          } else {
+            row.textContent = `○ ${baseLabel}`;
+            row.style.color = 'var(--text-muted)';
+            row.style.fontWeight = '400';
+          }
+        });
+      }
+    };
+
+    const jobId = (window.crypto && crypto.randomUUID)
+      ? crypto.randomUUID()
+      : `job_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
     if (modal) {
       modal.style.display = 'flex';
       modal.classList.add('active');
-      if (statusTitle) statusTitle.textContent = "Processing Video...";
-      if (statusDesc) statusDesc.textContent = `Uploading "${file.name}", extracting audio, and transcribing bilingual speech with Whisper Large-v3 Turbo...`;
+      const sizeMb = (file.size / (1024 * 1024)).toFixed(1);
+      setModalProgress('uploading', 'Uploading Media...', `Sending "${file.name}" (${sizeMb} MB) to local server...`, 2);
     }
 
     const hubSelect = document.getElementById('hubModelSelect');
@@ -167,28 +212,88 @@ class StudioApp {
     fd.append('model_name', chosenModel);
     fd.append('language', chosenLang);
     fd.append('script_mode', chosenLang === 'english' ? 'latin' : 'roman');
+    fd.append('job_id', jobId);
 
-    try {
-      const res = await fetch('/api/projects/upload', {
-        method: 'POST',
-        body: fd
-      });
-      if (!res.ok) {
-        let errMsg = `Upload failed (${res.status})`;
+    let pollTimer = null;
+    const stopPolling = () => {
+      if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+    };
+
+    const startPolling = () => {
+      if (pollTimer) return;
+      pollTimer = setInterval(async () => {
         try {
-          const rawText = await res.text();
-          try {
-            const errObj = JSON.parse(rawText);
-            errMsg = errObj.detail || errMsg;
-          } catch {
-            errMsg = rawText || errMsg;
+          const r = await fetch(`/api/jobs/${encodeURIComponent(jobId)}`);
+          if (!r.ok) return;
+          const job = await r.json();
+          if (job && job.step_key && job.step_key !== 'uploading') {
+            setModalProgress(job.step_key, job.title, job.detail, job.percent);
           }
         } catch {}
-        throw new Error(errMsg);
-      }
-      const proj = await res.json();
+      }, 250);
+    };
 
-      if (statusDesc) statusDesc.textContent = "Opening Studio Editor...";
+    try {
+      const proj = await new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', '/api/projects/upload');
+
+        xhr.upload.onprogress = (ev) => {
+          if (ev.lengthComputable && ev.total > 0) {
+            const upPct = (ev.loaded / ev.total) * 100;
+            const loadedMb = (ev.loaded / (1024 * 1024)).toFixed(1);
+            const totalMb = (ev.total / (1024 * 1024)).toFixed(1);
+            if (upPct < 100) {
+              setModalProgress(
+                'uploading',
+                `Uploading "${file.name}"...`,
+                `${Math.round(upPct)}% uploaded (${loadedMb} MB / ${totalMb} MB)`,
+                upPct * 0.05
+              );
+            } else {
+              setModalProgress('saving', 'Processing on Server...', 'Upload received. Starting media inspection...', 5);
+              startPolling();
+            }
+          }
+        };
+
+        xhr.upload.onload = () => {
+          setModalProgress('saving', 'Processing on Server...', 'Upload complete. Starting pipeline...', 5);
+          startPolling();
+        };
+
+        xhr.onload = () => {
+          stopPolling();
+          if (xhr.status >= 200 && xhr.status < 300) {
+            try {
+              resolve(JSON.parse(xhr.responseText));
+            } catch (e) {
+              reject(new Error('Invalid server JSON response'));
+            }
+          } else {
+            let errMsg = `Upload failed (${xhr.status})`;
+            try {
+              const errObj = JSON.parse(xhr.responseText);
+              errMsg = errObj.detail || errMsg;
+            } catch {
+              if (xhr.responseText) errMsg = xhr.responseText;
+            }
+            reject(new Error(errMsg));
+          }
+        };
+
+        xhr.onerror = () => {
+          stopPolling();
+          reject(new Error('Network error while uploading media'));
+        };
+
+        xhr.send(fd);
+      });
+
+      setModalProgress('done', 'Project Ready!', 'Opening Studio Editor...', 100);
       window.location.hash = proj.id;
       await store.loadProject(proj.id);
       this.showView('editor');
@@ -199,6 +304,7 @@ class StudioApp {
       }
       showToast('Project ready for editing!', 'success');
     } catch (err) {
+      stopPolling();
       if (modal) {
         modal.style.display = 'none';
         modal.classList.remove('active');

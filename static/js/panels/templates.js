@@ -209,21 +209,21 @@ export const TEMPLATE_LIBRARY = [
     }
   },
   {
-    id: 'clean_slide',
-    name: 'Clean Slide',
+    id: 'editorial_inter_times',
+    name: 'Editorial Slide (Inter + Times)',
     cat: 'clean',
     config: {
-      font_family: 'Khand',
+      font_family: 'Inter + Times New Roman MT',
       font_size: 105,
       text_case: 'default',
       text_color: '#FFFFFF',
-      active_color: '#2ECC71',
-      keyword_color: '#3498DB',
-      outline_width: 2.2,
-      outline_color: '#1A1A1A',
-      shadow_percent: 30,
+      active_color: '#D4FF3F',
+      keyword_color: '#FFDF00',
+      outline_width: 2.0,
+      outline_color: '#0A0A0E',
+      shadow_percent: 35,
       position_y: 80,
-      animation: 'slide_up'
+      animation: 'word_slide_in'
     }
   }
 ];

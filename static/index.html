@@ -9,6 +9,43 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Anton&family=Baloo+2:wght@500;700;800&family=Kalam:wght@700&family=Khand:wght@700&family=Montserrat:wght@700;900&family=Playfair+Display:ital,wght@1,700&family=Teko:wght@600;700&family=Yatra+One&display=swap" rel="stylesheet">
+  <style>
+    @font-face {
+      font-family: 'Inter';
+      src: url('/fonts/Inter-SemiBold.ttf') format('truetype');
+      font-weight: 600;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Inter';
+      src: url('/fonts/Inter-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Times New Roman MT';
+      src: url('/fonts/TimesNewRomanMT.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Times New Roman MT';
+      src: url('/fonts/TimesNewRomanMT-Italic.ttf') format('truetype');
+      font-weight: 400;
+      font-style: italic;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Times New Roman MT';
+      src: url('/fonts/TimesNewRomanMT-BoldItalic.ttf') format('truetype');
+      font-weight: 700;
+      font-style: italic;
+      font-display: swap;
+    }
+  </style>
 </head>
 <body>
 
@@ -249,6 +286,7 @@
             <div>
               <label class="slider-label">Font Family</label>
               <select id="fontFamilySelect" class="select">
+                <option value="Inter + Times New Roman MT">Inter + Times New Roman MT (Viral Pairing)</option>
                 <option value="Baloo 2">Baloo 2 (Devanagari / English)</option>
                 <option value="Teko">Teko (Tall Bold Indic)</option>
                 <option value="Kalam">Kalam (Handwritten Hindi)</option>
@@ -279,6 +317,7 @@
             <div>
               <label class="slider-label">Kinetic Motion Preset</label>
               <select id="animSelect" class="select">
+                <option value="word_slide_in">🌊 Slide In (Word Synced)</option>
                 <option value="pop" selected>✨ Pop Bounce (Elastic Punch)</option>
                 <option value="hormozi">⚡ Hormozi Jump (Impact Scale)</option>
                 <option value="glow_pulse">🌟 Neon Glow Pulse</option>
@@ -306,6 +345,7 @@
               <span style="font-size: 12px; color: var(--text-muted);">Keyword Highlight</span>
               <input type="color" id="keywordColor" value="#FFDF00" style="background: none; border: none; cursor: pointer;">
             </div>
+            <button type="button" id="btnToggleHighlight" class="btn btn-ghost" style="width: 100%; font-size: 12px; padding: 6px 10px; margin-top: 2px; border: 1px solid var(--border-color);">🚫 Remove Highlight</button>
           </div>
 
           <!-- Audio Sync Calibration -->
@@ -629,6 +669,20 @@
         ✓ 100% Unlocked Local Export — No watermark, no signup wall, renders directly on your computer.
       </div>
 
+      <!-- Smooth Export Progress Bar -->
+      <div id="exportProgressBox" style="display: none; flex-direction: column; gap: 6px; padding: 10px 12px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(212, 255, 63, 0.28); border-radius: var(--radius-md);">
+        <div style="display: flex; justify-content: space-between; align-items: center; font-size: 12px;">
+          <span id="exportProgressTitle" style="font-weight: 600; color: var(--text-main);">Preparing export...</span>
+          <span id="exportProgressPct" style="font-weight: 700; color: var(--accent, #D4FF3F); font-variant-numeric: tabular-nums;">0%</span>
+        </div>
+        <div style="width: 100%; height: 7px; background: rgba(255, 255, 255, 0.09); border-radius: 999px; overflow: hidden;">
+          <div id="exportProgressFill" style="width: 0%; height: 100%; background: linear-gradient(90deg, #a3e635, #d4ff3f); border-radius: 999px; transition: width 0.2s cubic-bezier(0.22, 1, 0.36, 1);"></div>
+        </div>
+        <div id="exportProgressDetail" style="font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+          Starting local render...
+        </div>
+      </div>
+
       <button type="submit" id="btnDoExport" class="btn btn-primary" style="padding: 12px;">Download Now</button>
     </form>
   </dialog>
@@ -754,14 +808,21 @@
 
   <!-- UPLOAD & PROCESSING MODAL -->
   <div id="uploadProgressModal" style="display: none;">
-    <div class="upload-card">
+    <div class="upload-card" style="width: 440px; max-width: 92vw;">
       <div class="spinner-ring"></div>
-      <h3 id="uploadStatusTitle" style="font-size: 17px; font-weight: 600;">Processing Video...</h3>
-      <p id="uploadStatusDesc" style="font-size: 13px; color: var(--text-muted); line-height: 1.5;">
-        Uploading video, extracting audio, and transcribing bilingual speech with Whisper Large-v3 Turbo...
+      <h3 id="uploadStatusTitle" style="font-size: 17px; font-weight: 600;">Uploading Video...</h3>
+      <p id="uploadStatusDesc" style="font-size: 13px; color: var(--text-muted); line-height: 1.5; min-height: 38px;">
+        Preparing upload...
       </p>
-      <div style="font-size: 12px; color: var(--accent); font-weight: 500;">
-        ⚡ Generating 60fps fast preview for lag-free editing
+      <div style="width: 100%; background: rgba(255,255,255,0.08); border-radius: 999px; height: 8px; overflow: hidden;">
+        <div id="uploadProgressFill" style="width: 0%; height: 100%; background: var(--accent, #D4FF3F); transition: width 0.2s ease;"></div>
+      </div>
+      <div id="uploadStatusSteps" style="width: 100%; display: flex; flex-direction: column; gap: 6px; text-align: left; font-size: 12px; color: var(--text-muted); margin-top: 4px;">
+        <div data-step="uploading">1. Upload media file</div>
+        <div data-step="proxy">2. Encode 720p preview proxy</div>
+        <div data-step="audio">3. Extract 16kHz audio &amp; loudness flow</div>
+        <div data-step="asr">4. Transcribe Hinglish / English speech</div>
+        <div data-step="validate">5. Align words &amp; run AI validation</div>
       </div>
     </div>
   </div>
@@ -770,6 +831,6 @@
   <div id="toastContainer"></div>
 
   <!-- Main ES Modules -->
-  <script type="module" src="/js/app.js?v=9"></script>
+  <script type="module" src="/js/app.js?v=13"></script>
 </body>
 </html>

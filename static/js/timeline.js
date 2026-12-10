@@ -138,22 +138,42 @@ export class StudioTimeline {
 
   startPlaybackLoop() {
     this.stopPlaybackLoop();
-    const loop = () => {
-      if (store.isPlaying && this.video) {
-        const cur = this.video.currentTime;
-        store.activeTime = cur;
-        this.updatePlayheadPosition(cur);
-        this.updateTimeDisplay(cur);
-        if (window.studioCanvas) {
-          window.studioCanvas.render();
-        }
-        this.animFrameId = requestAnimationFrame(loop);
+    const useRVFC = Boolean(this.video && typeof this.video.requestVideoFrameCallback === 'function');
+
+    const updateFrame = (mediaTime) => {
+      if (!store.isPlaying || !this.video) return;
+      const cur = (typeof mediaTime === 'number') ? mediaTime : this.video.currentTime;
+      store.activeTime = cur;
+      this.updatePlayheadPosition(cur);
+      this.updateTimeDisplay(cur);
+      if (window.studioCanvas) {
+        window.studioCanvas.render();
       }
     };
-    this.animFrameId = requestAnimationFrame(loop);
+
+    if (useRVFC) {
+      const onVideoFrame = (_now, metadata) => {
+        if (!store.isPlaying || !this.video) return;
+        updateFrame(metadata ? metadata.mediaTime : this.video.currentTime);
+        this.videoFrameId = this.video.requestVideoFrameCallback(onVideoFrame);
+      };
+      this.videoFrameId = this.video.requestVideoFrameCallback(onVideoFrame);
+    } else {
+      const loop = () => {
+        if (store.isPlaying && this.video) {
+          updateFrame();
+          this.animFrameId = requestAnimationFrame(loop);
+        }
+      };
+      this.animFrameId = requestAnimationFrame(loop);
+    }
   }
 
   stopPlaybackLoop() {
+    if (this.videoFrameId && this.video && typeof this.video.cancelVideoFrameCallback === 'function') {
+      this.video.cancelVideoFrameCallback(this.videoFrameId);
+      this.videoFrameId = null;
+    }
     if (this.animFrameId) {
       cancelAnimationFrame(this.animFrameId);
       this.animFrameId = null;

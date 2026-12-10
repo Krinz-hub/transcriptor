@@ -15,6 +15,7 @@ export class CustomisePanel {
     this.textColor = document.getElementById('textColor');
     this.activeColor = document.getElementById('activeColor');
     this.keywordColor = document.getElementById('keywordColor');
+    this.btnToggleHighlight = document.getElementById('btnToggleHighlight');
     this.posYSlider = document.getElementById('posYSlider');
     this.posYVal = document.getElementById('posYVal');
     this.animSelect = document.getElementById('animSelect');
@@ -65,8 +66,15 @@ export class CustomisePanel {
     });
 
     this.keywordColor.addEventListener('input', (e) => {
-      store.updateStyle({ keyword_color: e.target.value });
+      store.updateStyle({ keyword_color: e.target.value, disable_highlight: false });
     });
+
+    if (this.btnToggleHighlight) {
+      this.btnToggleHighlight.addEventListener('click', () => {
+        const curDisabled = Boolean(store.currentProject && store.currentProject.style && store.currentProject.style.disable_highlight);
+        store.updateStyle({ disable_highlight: !curDisabled });
+      });
+    }
 
     this.posYSlider.addEventListener('input', (e) => {
       const val = parseInt(e.target.value);
@@ -150,16 +158,18 @@ export class CustomisePanel {
 
     document.getElementById('btnResetStyle').addEventListener('click', () => {
       store.updateStyle({
-        font_family: 'Baloo 2',
-        font_size: 100,
+        font_family: 'Inter + Times New Roman MT',
+        font_size: 105,
         text_case: 'default',
         text_color: '#FFFFFF',
         active_color: '#D4FF3F',
         keyword_color: '#FFDF00',
         outline_width: 2.0,
-        outline_color: '#000000',
-        shadow_percent: 30,
+        outline_color: '#0A0A0E',
+        shadow_percent: 35,
         position_y: 80,
+        animation: 'word_slide_in',
+        disable_highlight: false,
         hook_text: '',
         progress_bar: false
       });
@@ -175,6 +185,12 @@ export class CustomisePanel {
     this.textColor.value = s.text_color || '#FFFFFF';
     this.activeColor.value = s.active_color || '#D4FF3F';
     this.keywordColor.value = s.keyword_color || '#FFDF00';
+    if (this.btnToggleHighlight) {
+      const disabled = Boolean(s.disable_highlight);
+      this.btnToggleHighlight.textContent = disabled ? '✨ Enable Highlight' : '🚫 Remove Highlight';
+      this.btnToggleHighlight.style.borderColor = disabled ? 'var(--accent, #D4FF3F)' : 'var(--border-color)';
+      this.btnToggleHighlight.style.color = disabled ? 'var(--accent, #D4FF3F)' : '';
+    }
     this.posYSlider.value = s.position_y || 80;
     this.posYVal.textContent = `${s.position_y || 80}%`;
     if (this.animSelect) this.animSelect.value = s.animation || 'pop';

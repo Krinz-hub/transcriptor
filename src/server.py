@@ -12,6 +12,8 @@ Features:
 
 import os
 import shutil
+import threading
+import time
 import uuid
 import subprocess
 from typing import Dict, Any, Optional
@@ -85,6 +87,50 @@ os.makedirs(EXPORTS_DIR, exist_ok=True)
 store = ProjectStore()
 transcriber = LocalTranscriber(default_model=DEFAULT_ASR_MODEL)
 
+_JOBS_LOCK = threading.Lock()
+_JOBS: Dict[str, Dict[str, Any]] = {}
+
+
+def _set_job(
+    job_id: Optional[str],
+    step_key: str,
+    title: str,
+    detail: str,
+    percent: Optional[float] = None,
+    done: bool = False,
+    error: Optional[str] = None
+) -> None:
+    if not job_id:
+        return
+    with _JOBS_LOCK:
+        _JOBS[job_id] = {
+            "job_id": job_id,
+            "step_key": step_key,
+            "title": title,
+            "detail": detail,
+            "percent": round(float(percent), 1) if percent is not None else None,
+            "done": done,
+            "error": error,
+            "updated_at": time.time(),
+        }
+
+
+@app.get("/api/jobs/{job_id}")
+def get_job_status(job_id: str):
+    with _JOBS_LOCK:
+        job = _JOBS.get(job_id)
+    if not job:
+        return {
+            "job_id": job_id,
+            "step_key": "uploading",
+            "title": "Uploading Video...",
+            "detail": "Sending media to local server...",
+            "percent": None,
+            "done": False,
+            "error": None,
+        }
+    return job
+
 
 # --- System Status & Info ---
 @app.get("/api/status")
@@ -156,16 +202,17 @@ def load_sample_project():
 
 
 @app.post("/api/projects/upload")
-async def upload_media_and_create_project(
+def upload_media_and_create_project(
     file: UploadFile = File(...),
     name: Optional[str] = Form(None),
     model_name: Optional[str] = Form(DEFAULT_ASR_MODEL),
     language: Optional[str] = Form("hinglish"),
-    script_mode: Optional[str] = Form("roman")
+    script_mode: Optional[str] = Form("roman"),
+    job_id: Optional[str] = Form(None)
 ):
     """
     Uploads local video, generates a fast web preview proxy for buttery smooth playback,
-    and runs local Whisper Hinglish transcription.
+    and runs local Whisper Hinglish transcription with live stage progress updates.
     """
     ext = os.path.splitext(file.filename)[1].lower()
     if ext not in (".mp4", ".mov", ".webm", ".mkv", ".avi", ".wav", ".mp3", ".m4a", ".aac"):
@@ -175,16 +222,20 @@ async def upload_media_and_create_project(
     orig_name = f"{file_id}_orig{ext}"
     orig_path = os.path.join(MEDIA_UPLOAD_DIR, orig_name)
 
+    _set_job(job_id, "saving", "Saving Media...", f"Writing \"{file.filename}\" to local workspace...", 5.0)
     with open(orig_path, "wb") as f:
         shutil.copyfileobj(file.file, f)
 
+    _set_job(job_id, "metadata", "Inspecting Media...", f"Probing duration, resolution, and audio streams of \"{file.filename}\"...", 10.0)
     meta = get_media_metadata(orig_path)
-    
-    # Generate ultra-fast web-optimized proxy MP4 for 60fps smooth playback in browser
+    total_dur = float(meta.get("duration", 0.0) or 0.0)
+
+    # Generate ultra-fast web-optimized proxy MP4 for smooth playback in browser
     preview_name = f"{file_id}_preview.mp4"
     preview_path = os.path.join(MEDIA_UPLOAD_DIR, preview_name)
     try:
         try:
+            _set_job(job_id, "proxy", "Generating Preview Proxy...", "Transcoding 720p fast-preview proxy with FFmpeg...", 12.0)
             cmd_proxy = [
                 "ffmpeg", "-y",
                 "-i", orig_path,
@@ -194,25 +245,59 @@ async def upload_media_and_create_project(
                 "-crf", "24",
                 "-c:a", "aac",
                 "-b:a", "128k",
+                "-progress", "pipe:1",
+                "-nostats",
                 preview_path
             ]
-            subprocess.run(cmd_proxy, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
+            proc = subprocess.Popen(cmd_proxy, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, bufsize=1)
+            if proc.stdout is not None:
+                for line in proc.stdout:
+                    line = line.strip()
+                    if line.startswith("out_time_ms=") and total_dur > 0:
+                        try:
+                            out_sec = int(line.split("=", 1)[1]) / 1_000_000.0
+                            frac = max(0.0, min(1.0, out_sec / total_dur))
+                            _set_job(
+                                job_id,
+                                "proxy",
+                                "Generating Preview Proxy...",
+                                f"Encoding 720p preview ({int(round(frac * 100))}% · {out_sec:.1f}s / {total_dur:.1f}s)...",
+                                12.0 + frac * 28.0
+                            )
+                        except Exception:
+                            pass
+            rc = proc.wait()
+            if rc != 0:
+                raise subprocess.CalledProcessError(rc, cmd_proxy)
             media_url = f"/uploads/{preview_name}"
         except Exception:
             # Fallback to original
             media_url = f"/uploads/{orig_name}"
 
-        # Transcribe with Large-v3 Turbo (Hinglish or English mode)
+        # Transcribe with Whisper + Acoustic Flow + 5-Stage Validator
         lang_hint = "hi" if language in ("hinglish", "hi") else "en"
         effective_script = "latin" if language in ("english", "en") else (script_mode or "roman")
+
+        def on_asr_progress(stage: str, detail: str, sub_pct: Optional[float]):
+            mapped_pct = None
+            if sub_pct is not None:
+                mapped_pct = 40.0 + (float(sub_pct) / 100.0) * 56.0
+            step_key = "asr"
+            if "Extract" in stage or "Analyz" in stage:
+                step_key = "audio"
+            elif "Cleanup" in stage or "Validat" in stage or "Timeline" in stage:
+                step_key = "validate"
+            _set_job(job_id, step_key, f"{stage}...", detail, mapped_pct)
 
         transcript = transcriber.transcribe_media(
             media_path=orig_path,
             model_name=model_name or DEFAULT_ASR_MODEL,
             language_hint=lang_hint,
-            script_mode=effective_script
+            script_mode=effective_script,
+            progress_callback=on_asr_progress
         )
 
+        _set_job(job_id, "finalizing", "Finalizing Project...", "Saving project metadata & opening Studio Editor...", 98.0)
         proj_title = name or os.path.splitext(file.filename)[0]
 
         project = store.create_project(
@@ -227,8 +312,10 @@ async def upload_media_and_create_project(
         project["settings"]["language"] = language or "hinglish"
         project["settings"]["script_mode"] = effective_script
         store.save_project(file_id, project)
+        _set_job(job_id, "done", "Project Ready", "Opening Studio Editor...", 100.0, done=True)
         return project
     except Exception as e:
+        _set_job(job_id, "error", "Processing Failed", str(e), None, done=True, error=str(e))
         # Clean up orphaned files if upload or transcription fails
         if os.path.exists(orig_path):
             try:
@@ -436,6 +523,7 @@ class ExportPayload(BaseModel):
     range_to: Optional[float] = None
     custom_dir: Optional[str] = None
     custom_filename: Optional[str] = None
+    job_id: Optional[str] = None
 
 class RevealPayload(BaseModel):
     path: str
@@ -486,6 +574,12 @@ def export_project(payload: ExportPayload):
         "Access-Control-Expose-Headers": "X-Saved-Path"
     }
 
+    def on_export_progress(step_key: str, detail: str, pct: float):
+        title = "Finalizing Export..." if step_key == "finalizing" else f"Exporting {payload.fmt.upper()}..."
+        _set_job(payload.job_id, step_key, title, detail, pct)
+
+    _set_job(payload.job_id, "preparing", f"Preparing {payload.fmt.upper()}...", "Preparing captions & media streams...", 3.0)
+
     # 1. Text / Subtitle Formats
     if payload.fmt == "srt":
         content = generate_srt(caption_blocks, r_from, r_to)
@@ -493,6 +587,7 @@ def export_project(payload: ExportPayload):
         out_path = os.path.join(target_dir, out_name)
         with open(out_path, "w", encoding="utf-8") as f:
             f.write(content)
+        _set_job(payload.job_id, "done", "Export Complete!", f"Saved {out_name}", 100.0, done=True)
         resp_headers["X-Saved-Path"] = out_path
         return FileResponse(out_path, filename=out_name, media_type="application/x-subrip", headers=resp_headers)
 
@@ -502,6 +597,7 @@ def export_project(payload: ExportPayload):
         out_path = os.path.join(target_dir, out_name)
         with open(out_path, "w", encoding="utf-8") as f:
             f.write(content)
+        _set_job(payload.job_id, "done", "Export Complete!", f"Saved {out_name}", 100.0, done=True)
         resp_headers["X-Saved-Path"] = out_path
         return FileResponse(out_path, filename=out_name, media_type="text/vtt", headers=resp_headers)
 
@@ -511,6 +607,7 @@ def export_project(payload: ExportPayload):
         out_path = os.path.join(target_dir, out_name)
         with open(out_path, "w", encoding="utf-8") as f:
             f.write(content)
+        _set_job(payload.job_id, "done", "Export Complete!", f"Saved {out_name}", 100.0, done=True)
         resp_headers["X-Saved-Path"] = out_path
         return FileResponse(out_path, filename=out_name, media_type="text/plain", headers=resp_headers)
 
@@ -518,15 +615,21 @@ def export_project(payload: ExportPayload):
     elif payload.fmt == "mov":
         out_name = f"{safe_title}_captions_transparent.mov"
         out_path = os.path.join(target_dir, out_name)
-        LocalRenderer.render_transparent_mov(
-            output_path=out_path,
-            caption_blocks=caption_blocks,
-            style=style,
-            duration=duration,
-            aspect_ratio=p.get("aspect_ratio", "9:16"),
-            range_from=r_from,
-            range_to=r_to
-        )
+        try:
+            LocalRenderer.render_transparent_mov(
+                output_path=out_path,
+                caption_blocks=caption_blocks,
+                style=style,
+                duration=duration,
+                aspect_ratio=p.get("aspect_ratio", "9:16"),
+                range_from=r_from,
+                range_to=r_to,
+                progress_callback=on_export_progress
+            )
+        except Exception as e:
+            _set_job(payload.job_id, "error", "Export Failed", str(e), None, done=True, error=str(e))
+            raise
+        _set_job(payload.job_id, "done", "Export Complete!", f"Saved {out_name}", 100.0, done=True)
         resp_headers["X-Saved-Path"] = out_path
         return FileResponse(out_path, filename=out_name, media_type="video/quicktime", headers=resp_headers)
 
@@ -548,18 +651,24 @@ def export_project(payload: ExportPayload):
 
         out_name = f"{safe_title}_burned_captions.mp4"
         out_path = os.path.join(target_dir, out_name)
-        LocalRenderer.render_mp4(
-            video_path=local_video,
-            output_path=out_path,
-            caption_blocks=caption_blocks,
-            style=style,
-            aspect_ratio=p.get("aspect_ratio", "9:16"),
-            framing=p.get("framing", "fit"),
-            resolution_preset=payload.resolution or "0",
-            quality_preset=payload.quality or "high",
-            range_from=r_from,
-            range_to=r_to
-        )
+        try:
+            LocalRenderer.render_mp4(
+                video_path=local_video,
+                output_path=out_path,
+                caption_blocks=caption_blocks,
+                style=style,
+                aspect_ratio=p.get("aspect_ratio", "9:16"),
+                framing=p.get("framing", "fit"),
+                resolution_preset=payload.resolution or "0",
+                quality_preset=payload.quality or "high",
+                range_from=r_from,
+                range_to=r_to,
+                progress_callback=on_export_progress
+            )
+        except Exception as e:
+            _set_job(payload.job_id, "error", "Export Failed", str(e), None, done=True, error=str(e))
+            raise
+        _set_job(payload.job_id, "done", "Export Complete!", f"Saved {out_name}", 100.0, done=True)
         resp_headers["X-Saved-Path"] = out_path
         return FileResponse(out_path, filename=out_name, media_type="video/mp4", headers=resp_headers)
 

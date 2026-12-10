@@ -23,6 +23,11 @@ export class ExportController {
     this.lastExportBanner = document.getElementById('lastExportBanner');
     this.lastExportPath = document.getElementById('lastExportPath');
     this.btnRevealFinder = document.getElementById('btnRevealFinder');
+    this.progressBox = document.getElementById('exportProgressBox');
+    this.progressTitle = document.getElementById('exportProgressTitle');
+    this.progressPct = document.getElementById('exportProgressPct');
+    this.progressFill = document.getElementById('exportProgressFill');
+    this.progressDetail = document.getElementById('exportProgressDetail');
     this.currentSavedPath = null;
 
     this.initEvents();
@@ -79,6 +84,7 @@ export class ExportController {
       if (this.nameInput && !this.nameInput.value) {
         this.nameInput.placeholder = store.currentProject.name || 'project_export';
       }
+      if (this.progressBox) this.progressBox.style.display = 'none';
       this.dialog.showModal();
     });
 
@@ -111,9 +117,38 @@ export class ExportController {
       localStorage.setItem('studio_export_dir', customDir);
     }
 
+    const jobId = (window.crypto && window.crypto.randomUUID)
+      ? window.crypto.randomUUID()
+      : `exp_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+
+    const setExportProgress = (title, detail, pct) => {
+      if (this.progressBox) this.progressBox.style.display = 'flex';
+      if (this.progressTitle && title) this.progressTitle.textContent = title;
+      if (this.progressDetail && detail) this.progressDetail.textContent = detail;
+      if (typeof pct === 'number' && !Number.isNaN(pct)) {
+        const clamped = Math.max(0, Math.min(100, pct));
+        const rounded = Math.round(clamped);
+        if (this.progressFill) this.progressFill.style.width = `${clamped}%`;
+        if (this.progressPct) this.progressPct.textContent = `${rounded}%`;
+        if (rounded < 100) {
+          this.btnSubmit.textContent = `Rendering ${fmt.toUpperCase()}... ${rounded}%`;
+        }
+      }
+    };
+
     this.btnSubmit.disabled = true;
-    this.btnSubmit.textContent = 'Rendering Offline...';
-    showToast(`Rendering ${fmt.toUpperCase()} locally with FFmpeg...`, 'info');
+    setExportProgress(`Preparing ${fmt.toUpperCase()}...`, 'Initializing local render...', 3);
+
+    let pollTimer = setInterval(async () => {
+      try {
+        const r = await fetch(`/api/jobs/${encodeURIComponent(jobId)}`);
+        if (!r.ok) return;
+        const job = await r.json();
+        if (job && job.step_key && job.step_key !== 'uploading') {
+          setExportProgress(job.title, job.detail, job.percent);
+        }
+      } catch {}
+    }, 200);
 
     try {
       const response = await fetch('/api/export', {
@@ -126,9 +161,13 @@ export class ExportController {
           quality: quality,
           range_on: false,
           custom_dir: customDir,
-          custom_filename: customFilename
+          custom_filename: customFilename,
+          job_id: jobId
         })
       });
+
+      clearInterval(pollTimer);
+      pollTimer = null;
 
       if (!response.ok) {
         let errMsg = `Export failed (${response.status})`;
@@ -158,6 +197,7 @@ export class ExportController {
       const filename = response.headers.get('content-disposition')?.split('filename=')[1]?.replace(/"/g, '') || `export.${fmt}`;
 
       if (shouldBrowserDl) {
+        setExportProgress('Downloading File...', `Saving ${filename}...`, 99);
         const blob = await response.blob();
         const url = window.URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -169,10 +209,16 @@ export class ExportController {
         window.URL.revokeObjectURL(url);
       }
 
+      setExportProgress('Export Complete!', savedPath ? `Saved to ${savedPath}` : `Downloaded ${filename}`, 100);
+      this.btnSubmit.textContent = '✓ Export Complete';
+
       const destMsg = savedPath ? `Saved to ${savedPath}` : `Downloaded ${filename}`;
       showToast(`Export complete: ${destMsg}`, 'success');
+      await new Promise(r => setTimeout(r, 450));
       this.dialog.close();
     } catch (err) {
+      if (pollTimer) clearInterval(pollTimer);
+      setExportProgress('Export Failed', err.message, 0);
       showToast(`Export error: ${err.message}`, 'error');
     } finally {
       this.btnSubmit.disabled = false;

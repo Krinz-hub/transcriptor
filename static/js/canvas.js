@@ -7,6 +7,55 @@
 
 import { store } from './store.js';
 
+const NON_ESSENTIAL_WORDS = new Set([
+  'a', 'an', 'and', 'are', 'as', 'at', 'be', 'but', 'by', 'can', 'did', 'do', 'does',
+  'for', 'from', 'had', 'has', 'have', 'he', 'her', 'his', 'i', 'if', 'in', 'into', 'is',
+  'it', 'its', 'my', 'no', 'not', 'of', 'on', 'or', 'our', 'out', 'she', 'so', 'that',
+  'the', 'their', 'them', 'then', 'there', 'these', 'they', 'this', 'those', 'to', 'us',
+  'very', 'was', 'we', 'were', 'what', 'when', 'where', 'which', 'who', 'why', 'will',
+  'with', 'you', 'your',
+  'ab', 'aaj', 'agar', 'aise', 'apna', 'apne', 'apni', 'aur', 'bahut', 'bhi', 'bilkul',
+  'ek', 'hai', 'hain', 'hi', 'ho', 'hoon', 'hum', 'humne', 'jab', 'jaise', 'ka', 'kab',
+  'kaha', 'kaise', 'kal', 'kar', 'kare', 'karna', 'karo', 'ke', 'ki', 'kiya', 'kisi',
+  'ko', 'koi', 'kuch', 'kya', 'kyun', 'kyunki', 'lekin', 'main', 'maine', 'matlab',
+  'me', 'mein', 'mera', 'mere', 'meri', 'na', 'nahi', 'par', 'pe', 'phir', 'raha',
+  'rahe', 'rahi', 'se', 'tab', 'tha', 'thi', 'toh', 'tum', 'uska', 'uske', 'uski',
+  'usne', 'waise', 'wo', 'ya', 'yaar', 'ye'
+]);
+
+function selectEssentialWordIndices(words) {
+  const essential = new Set();
+  const explicitAny = words.some(w => w.is_highlight === true);
+  if (explicitAny) {
+    words.forEach((w, idx) => {
+      if (w.is_highlight === true) essential.add(idx);
+    });
+    return essential;
+  }
+
+  const candidates = [];
+  words.forEach((w, idx) => {
+    if (w.is_highlight === false) return;
+    const raw = (w.text || '').trim();
+    const core = raw.replace(/[^\w]/g, '').toLowerCase();
+    if (!core || NON_ESSENTIAL_WORDS.has(core)) return;
+    const isAcronym = raw.replace(/[^\w]/g, '').length >= 2 && raw.replace(/[^\w]/g, '') === raw.replace(/[^\w]/g, '').toUpperCase();
+    const hasDigit = /\d/.test(core);
+    if (core.length < 4 && !isAcronym && !hasDigit) return;
+    let score = core.length;
+    if (isAcronym || hasDigit) score += 4;
+    if (idx > 0 && raw[0] && raw[0] === raw[0].toUpperCase() && raw[0] !== raw[0].toLowerCase()) score += 2;
+    candidates.push({ idx, score });
+  });
+
+  candidates.sort((a, b) => b.score - a.score || a.idx - b.idx);
+  const limit = Math.max(1, Math.min(2, Math.floor(words.length / 2) || 1));
+  for (let i = 0; i < Math.min(limit, candidates.length); i++) {
+    essential.add(candidates[i].idx);
+  }
+  return essential;
+}
+
 export class StudioCanvas {
   constructor() {
     this.container = document.getElementById('canvasContainer');
@@ -310,17 +359,33 @@ export class StudioCanvas {
     ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = `800 ${fontSize}px "${fontName}", sans-serif`;
+    const isPairingFont = (fontName === 'Inter + Times New Roman MT');
+    const getWordFontSpec = (useSerifItalic) => {
+      if (isPairingFont) {
+        if (useSerifItalic) {
+          return `italic 700 ${Math.round(fontSize * 1.07)}px "Times New Roman MT", "Times New Roman", serif`;
+        }
+        return `700 ${fontSize}px "Inter", sans-serif`;
+      }
+      return `800 ${fontSize}px "${fontName}", sans-serif`;
+    };
+    ctx.font = getWordFontSpec(false);
 
     const words = block.words || [];
     if (words.length > 0) {
+      const essentialIndices = isPairingFont ? selectEssentialWordIndices(words) : new Set();
+      const disableHighlight = Boolean(style.disable_highlight);
+
       // Calculate word metrics with original index preservation
       const wordMetrics = words.map((wItem, idx) => {
         const displayText = transformCase(wItem.text);
+        const isEssential = isPairingFont && essentialIndices.has(idx);
+        ctx.font = getWordFontSpec(isEssential);
         return {
           ...wItem,
           displayText,
           wordIdx: idx,
+          isEssential,
           width: ctx.measureText(displayText + ' ').width
         };
       });
@@ -373,46 +438,67 @@ export class StudioCanvas {
             }
           });
 
-          // Kinetic Motion Animation computation
+          // Kinetic Motion Animation computation (adaptive for fast & slow speech, synced with export renderer)
           const animType = style.animation || 'pop';
-          const wordDuration = Math.max(0.12, (item.end || (item.start + 0.3)) - item.start);
-          const progress = Math.min(1.0, Math.max(0.0, (time - item.start) / wordDuration));
+          if (animType === 'word_slide_in' && time < item.start) {
+            curX += item.width;
+            continue;
+          }
+
+          const wordDuration = Math.max(0.06, (item.end || (item.start + 0.2)) - item.start);
+          const elapsed = Math.max(0.0, time - item.start);
+          const attackDur = Math.min(0.16, Math.max(0.055, wordDuration * 0.65));
+          const attackProg = Math.min(1.0, elapsed / attackDur);
+          const holdProg = Math.min(1.0, elapsed / wordDuration);
 
           let scale = 1.0;
           let animOffsetY = 0;
           let glowBonus = 0;
+          let fadeAlpha = 1.0;
 
-          if (isSpoken) {
+          if (animType === 'word_slide_in') {
+            const slideDur = Math.min(0.28, Math.max(0.055, wordDuration * 0.85));
+            const slideProg = Math.min(1.0, elapsed / slideDur);
+            const easeOut = 1.0 - Math.pow(1.0 - slideProg, 3);
+            animOffsetY = 20 * (1.0 - easeOut);
+            fadeAlpha = Math.min(1.0, easeOut * 1.15);
+            scale = 0.94 + 0.06 * easeOut;
+          } else if (isSpoken) {
             if (animType === 'pop' || animType === 'bounce') {
-              if (progress < 0.45) {
-                scale = 1.0 + 0.16 * Math.sin((progress / 0.45) * Math.PI);
+              if (attackProg < 1.0) {
+                scale = 1.0 + 0.16 * Math.sin(attackProg * Math.PI);
+              } else if (animType === 'bounce') {
+                scale = 1.04;
               }
             } else if (animType === 'hormozi') {
-              scale = 1.12;
-              animOffsetY = -5;
+              const ease = 1.0 - Math.pow(1.0 - attackProg, 2);
+              scale = 1.0 + 0.14 * ease;
+              animOffsetY = -6 * ease;
             } else if (animType === 'glow_pulse' || animType === 'neon_glow') {
-              glowBonus = 16 * Math.sin(progress * Math.PI);
-              scale = 1.0 + 0.04 * Math.sin(progress * Math.PI);
+              glowBonus = 14 * Math.sin(holdProg * Math.PI);
+              scale = 1.0 + 0.05 * Math.sin(attackProg * Math.PI);
             } else if (animType === 'slide_up') {
-              if (progress < 0.4) {
-                animOffsetY = -7 * (1 - Math.pow(1 - progress / 0.4, 2));
-              } else {
-                animOffsetY = -7;
-              }
+              const ease = 1.0 - Math.pow(1.0 - attackProg, 2);
+              animOffsetY = 10 * (1.0 - ease) - 4 * ease;
             } else if (animType === 'zoom_in') {
-              scale = 0.94 + 0.12 * Math.min(1.0, progress * 1.5);
+              const c1 = 1.70158;
+              const c3 = c1 + 1.0;
+              const back = 1.0 + c3 * Math.pow(attackProg - 1.0, 3) + c1 * Math.pow(attackProg - 1.0, 2);
+              scale = 0.90 + 0.14 * back;
+            } else if (animType === 'fade') {
+              fadeAlpha = Math.min(1.0, 0.35 + 0.65 * attackProg);
             }
           }
 
-          // Color selection: Active karaoke > Keyword highlight > Base text
+          // Color selection: Active karaoke > Keyword highlight > Base text (unless highlight disabled)
           let fill = style.text_color || '#FFFFFF';
           let shadowBlurVal = Math.round((style.shadow_percent || 30) / 4);
 
-          if (isSpoken) {
+          if (!disableHighlight && isSpoken) {
             fill = style.active_color || '#D4FF3F';
             ctx.shadowColor = style.active_color || '#D4FF3F';
             shadowBlurVal = Math.round(10 + glowBonus);
-          } else if (isHighlight) {
+          } else if (!disableHighlight && isHighlight) {
             fill = style.keyword_color || '#FFDF00';
             ctx.shadowColor = style.keyword_color || '#FFDF00';
             shadowBlurVal = 6;
@@ -421,8 +507,9 @@ export class StudioCanvas {
           }
 
           ctx.save();
-          if (isSpoken && animType === 'fade') {
-            ctx.globalAlpha = Math.min(1.0, 0.4 + progress * 1.5);
+          ctx.font = getWordFontSpec(item.isEssential);
+          if (animType === 'word_slide_in' || (isSpoken && animType === 'fade')) {
+            ctx.globalAlpha = fadeAlpha;
           }
 
           const textX = curX + item.width / 2;

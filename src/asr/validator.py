@@ -10,6 +10,7 @@ Provides 5 distinct validation and enhancement stages:
 5. Stage 5: Word-Level Timestamp & Invariant Verifier (guarantees monotonicity & exact sub-millisecond audio alignment).
 """
 
+import difflib
 import os
 import re
 import time
@@ -71,7 +72,6 @@ PHRASE_VALIDATION_RULES: List[Tuple[List[str], List[str]]] = [
     (["ki", "isako"], ["ki", "isko"]),
     (["alolam", "spa.d"], ["LLM", "speed"]),
     (["alolam", "spad"], ["LLM", "speed"]),
-    (["tem", "posht"], ["team", "post"]),
     (["kiya", "apane", "lokal"], ["kiya", "apne", "local"]),
     (["hum", "lokal", "llm"], ["hum", "local", "LLM"]),
     (["bade", "projekts"], ["bade", "projects"]),
@@ -272,23 +272,32 @@ class MultiStageValidator:
         result = list(words)
 
         # 1. Multi-word phrase rules (sorted by length descending to match longest phrases first)
-        word_indices = [i for i, w in enumerate(result) if w.get("type") == "word"]
         sorted_rules = sorted(PHRASE_VALIDATION_RULES, key=lambda r: len(r[0]), reverse=True)
         for pat, rep in sorted_rules:
+            word_indices = [i for i, w in enumerate(result) if w.get("type") == "word"]
             clean_pat = [re.sub(r'[^\w]', '', p.lower()) for p in pat]
             plen = len(pat)
             i = 0
+            to_drop = set()
             while i <= len(word_indices) - plen:
                 sub = [re.sub(r'[^\w]', '', result[word_indices[i + k]]["text"].lower()) for k in range(plen)]
                 if sub == clean_pat:
                     old_phrase = " ".join([result[word_indices[i + k]]["text"] for k in range(plen)])
+                    last_kept_idx = None
+                    kept_indices = []
                     for k in range(plen):
                         idx = word_indices[i + k]
                         orig = result[idx]["text"]
                         trailing_punct = orig[-1] if orig and orig[-1] in ".,!?;:" else ""
-                        rep_text = rep[k] if k < len(rep) else ""
-                        result[idx]["text"] = rep_text + trailing_punct
-                    new_phrase = " ".join([result[word_indices[i + k]]["text"] for k in range(plen)])
+                        if k < len(rep):
+                            result[idx]["text"] = rep[k] + trailing_punct
+                            last_kept_idx = idx
+                            kept_indices.append(idx)
+                        else:
+                            if last_kept_idx is not None:
+                                result[last_kept_idx]["end"] = max(result[last_kept_idx]["end"], result[idx]["end"])
+                            to_drop.add(idx)
+                    new_phrase = " ".join([result[idx]["text"] for idx in kept_indices])
                     fixes.append({
                         "from": old_phrase,
                         "to": new_phrase,
@@ -298,6 +307,8 @@ class MultiStageValidator:
                     i += plen
                 else:
                     i += 1
+            if to_drop:
+                result = [w for idx, w in enumerate(result) if idx not in to_drop]
 
         # 2. Single token lexicon and phonetic correction
         for item in result:
@@ -335,7 +346,11 @@ class MultiStageValidator:
                 item["text"] = f"{prefix}{replacement}{suffix}"
                 continue
 
-            # Priority 3: Canonical spellings
+            # Priority 3: Preserve known English words before Hindi canonical mappings
+            if lower_core in ENGLISH_PRESERVED_WORDS or stripped_core in ENGLISH_PRESERVED_WORDS:
+                continue
+
+            # Priority 4: Canonical spellings
             canon_key = lower_core if lower_core in CANONICAL_SPELLINGS else (stripped_core if stripped_core in CANONICAL_SPELLINGS else None)
             if canon_key:
                 replacement = CANONICAL_SPELLINGS[canon_key]
@@ -414,6 +429,46 @@ class MultiStageValidator:
                                 "rule": "small_model_0.5b"
                             })
                             orig_w["text"] = validated_word
+                elif 0 < abs(len(corrected_tokens) - len(chunk)) <= 3:
+                    # Align split/merged words via SequenceMatcher when similarity is high
+                    orig_norm = [re.sub(r'[^\w]', '', w["text"].lower()) for w in chunk]
+                    new_norm = [re.sub(r'[^\w]', '', t.lower()) for t in corrected_tokens]
+                    sm = difflib.SequenceMatcher(None, orig_norm, new_norm)
+                    if sm.ratio() >= 0.65:
+                        new_chunk_words = []
+                        for tag, i1, i2, j1, j2 in sm.get_opcodes():
+                            if tag == "equal":
+                                new_chunk_words.extend(chunk[i1:i2])
+                            elif tag == "replace" and i2 > i1 and j2 > j1:
+                                span_start = chunk[i1]["start"]
+                                span_end = chunk[i2 - 1]["end"]
+                                span_dur = max(0.06 * (j2 - j1), span_end - span_start)
+                                weights = [max(1, len(re.sub(r'[^\w]', '', corrected_tokens[j]))) for j in range(j1, j2)]
+                                total_w = sum(weights) or 1
+                                cur = span_start
+                                for offset, j in enumerate(range(j1, j2)):
+                                    wd = span_dur * (weights[offset] / total_w)
+                                    new_chunk_words.append({
+                                        "text": corrected_tokens[j],
+                                        "start": round(cur, 3),
+                                        "end": round(cur + wd, 3),
+                                        "type": "word"
+                                    })
+                                    cur += wd
+                                if new_chunk_words:
+                                    new_chunk_words[-1]["end"] = round(max(span_end, new_chunk_words[-1]["start"] + 0.04), 3)
+                                fixes.append({
+                                    "from": " ".join(w["text"] for w in chunk[i1:i2]),
+                                    "to": " ".join(corrected_tokens[j1:j2]),
+                                    "time": span_start,
+                                    "rule": "small_model_0.5b_span"
+                                })
+                            else:
+                                new_chunk_words.extend(chunk[i1:i2])
+                        # Replace chunk in-place inside words list
+                        first_pos = words.index(chunk[0])
+                        last_pos = words.index(chunk[-1])
+                        words = words[:first_pos] + new_chunk_words + words[last_pos + 1:]
             except Exception as e:
                 # Never crash transcription if the small model has a timeout or exception
                 continue
