@@ -62,3 +62,8 @@ On words matched to the same reference positions in both versions, mean absolute
 We used this clip to tune the settings. These are development results from one speaker. Review proper names, short words and rapid speech before publishing. The private recording, reviewed transcript and generated subtitles are excluded from the static build.
 
 Run `node --experimental-default-type=module tests/spelling.mjs`, `node --experimental-default-type=module tests/timing.mjs` and `python -m pytest tests/test_sync.py` to check custom spelling precedence, short pauses, speech boundaries and timing. To benchmark new recordings, use a fresh browser profile, the same unedited audio and the same reviewed transcript for both builds. Compare the unedited output before applying any saved rules.
+
+
+## Animation controls
+
+Run `node --experimental-default-type=module tests/motion.mjs` and `python -m pytest tests/test_motion.py` for scope, timing and renderer checks. Serve the build on loopback port 8090 and run `node tests/browser-motion.cjs` with Chrome and playwright-core installed. The test checks all 25 styles with all 24 motion choices at four timestamps. It also checks font overrides after a reload and a style change, resetting, preserving the video position and fitting narrow panels. Use `node tests/browser-sync.cjs` to check the encoded cue against a reference tone.

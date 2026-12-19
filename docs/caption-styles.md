@@ -7,6 +7,21 @@ I compared the short caption groups in [creator video stills](https://rareconnec
 - Minimal reveals words as the speaker reaches them. Cinematic uses an italic face and a softer fade. Subtitles reveals each word against a dark background.
 - Neon, Zoom, Rise and Bounce offer more pronounced motion. The word attack scales with the duration of the spoken word.
 
+## Word animation
+
+**Animate** separates the word entrance from the caption layout. The choices draw on [VEED’s subtitle effects](https://www.veed.io/tools/add-subtitles/animated-subtitles) and [Kapwing’s word-by-word highlighting](https://www.kapwing.com/resources/how-to-make-a-custom-karaoke-video-online-2/). The list is grouped by effect.
+
+| Group | Choices |
+| --- | --- |
+| Basics | Pop, Bounce, Spring, Slam, Zoom in, Zoom out |
+| Movement | Rise, Drop, Slide left, Slide right, Tilt, Flip, Shake, Stretch, Glitch |
+| Reveals | Fade, Blur in, Typewriter, Wipe, Echo, Glow pulse |
+| Emphasis | Highlight, Karaoke, Underline |
+
+Choose **All words** first. Then select **Main font** or **Accent font** and choose an effect for that font across all caption lines. The panel displays the targeted face. A single-font style has only the first two controls. The settings stay with the project across style changes, including switching back to a previous pairing. For example, Studio Glow renders short solo cuts with Inter Tight ExtraBold, so they use the ExtraBold setting too.
+
+**Follow all** removes the selected font override. **Default** keeps the preset motion even when another effect is selected for the rest of the video. **None** shows the word at its start time without an entrance transition. Choosing a new global effect clears all font overrides. **Reset** restores the preset defaults. Previewing an effect leaves the timeline untouched. Video exports use the saved effects. SRT and VTT retain text and timestamps only.
+
 ## Font pairs for English and Hinglish
 
 OpusClip found animated captions in 78.6% of the clips in its viral tier. It recommends matching the pace of the animation to the speaker. The study covers clips processed by OpusClip, so the percentage may differ on other platforms. [OpusClip caption study](https://www.opus.pro/blog/why-viral-tiktoks-use-captions)

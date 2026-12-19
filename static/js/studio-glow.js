@@ -1,3 +1,4 @@
+import { drawMotion, wordMotion } from './motion.js'
 // Mirrors src/export/studio_glow.py. All motion is driven by the media clock.
 export function studioGlow(ctx, words, key, style, time, font) {
   const { width, height } = ctx.canvas
@@ -17,6 +18,28 @@ export function studioGlow(ctx, words, key, style, time, font) {
   function stamp(i, size, x, y, scale, accent = false, cut = false) {
     const elapsed = time - words[i].start
     if (elapsed < 0) return
+    const face = accent || cut ? style.keyword_font : style.font_family
+    const custom = wordMotion(style, face)
+    if (custom) {
+      const px = Math.max(1, Math.round(size * scale))
+      ctx.font = font(face, px)
+      drawMotion(
+        ctx,
+        custom,
+        words[i],
+        time,
+        texts[i],
+        x,
+        y,
+        px,
+        accent ? style.active_color : style.text_color,
+        style,
+        {
+          glow: accent ? style.glow_percent * 0.003 : 0,
+        },
+      )
+      return
+    }
     const duration = Math.min(0.22, Math.max(0.065, (words[i].end - words[i].start) * 0.79))
     const ease = 1 - (1 - Math.min(1, elapsed / duration)) ** 3
     const alpha = cut ? 1 : Math.min(1, 0.22 + ease * 1.5)
@@ -25,7 +48,7 @@ export function studioGlow(ctx, words, key, style, time, font) {
     ctx.save()
     ctx.translate(x, y)
     ctx.scale(scale, scale)
-    ctx.font = font(accent || cut ? style.keyword_font : style.font_family, size)
+    ctx.font = font(face, size)
     ctx.textAlign = 'center'
     ctx.textBaseline = 'alphabetic'
     ctx.globalAlpha = 1 - Math.pow(1 - alpha, 1 / (accent && style.glow_percent ? 4 : 2))
@@ -76,9 +99,15 @@ export function studioGlow(ctx, words, key, style, time, font) {
     limit / Math.max(1, span(above), ctx.measureText(texts[key]).width, span(below)),
   )
   const age = Math.max(0, time - words[key].start)
-  const scale = fit * (0.885 + 0.115 * (1 - (1 - Math.min(1, age / 0.58)) ** 2))
-  let baseline = anchor + heavy * scale * (above.length ? 0.66 : !below.length ? 0.34 : 0.07)
-  if (below.length) baseline = Math.min(baseline, height * 0.98 - body * scale * 1.38)
+  const zoom = fit * (0.885 + 0.115 * (1 - (1 - Math.min(1, age / 0.58)) ** 2))
+  // A font override replaces the preset zoom only on that face.
+  const scale = wordMotion(style, style.font_family) ? fit : zoom
+  const accentScale = wordMotion(style, style.keyword_font) ? fit : zoom
+  const center = (s) => {
+    const y = anchor + heavy * s * (above.length ? 0.66 : !below.length ? 0.34 : 0.07)
+    return below.length ? Math.min(y, height * 0.98 - body * s * 1.38) : y
+  }
+  const baseline = center(scale)
   const clearance = above.some((i) => /[gjpqy]/.test(texts[i])) ? 0.18 : 0
   for (const [indices, y] of [
     [above, baseline - heavy * scale * (0.79 + clearance)],
@@ -90,6 +119,6 @@ export function studioGlow(ctx, words, key, style, time, font) {
       x += (widths[i] + gap) * scale
     }
   }
-  stamp(key, heavy, width / 2, baseline, scale, true)
+  stamp(key, heavy, width / 2, center(accentScale), accentScale, true)
   ctx.restore()
 }

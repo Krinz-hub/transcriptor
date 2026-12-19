@@ -1,3 +1,4 @@
+import { drawMotion, wordMotion } from './motion.js'
 // The same layout and beat timings are used in src/export/pairs.py.
 import { studioGlow } from './studio-glow.js'
 const weights = {
@@ -200,6 +201,27 @@ export function paintPair(ctx, block, style, time) {
       x += w + size * 0.28
       // Reserve the final width before revealing each word so earlier words stay put.
       if (time < word.start) continue
+      const custom = wordMotion(style, face)
+      if (custom) {
+        ctx.font = font(face, px)
+        drawMotion(
+          ctx,
+          custom,
+          word,
+          time,
+          text,
+          mid,
+          baseline,
+          px,
+          hero ? style.active_color : style.text_color,
+          style,
+          {
+            outline: Math.max(1, px * (style.poster ? 0.018 : 0.045)),
+            box: hero && mode === 'tape' && custom !== 'highlight',
+          },
+        )
+        continue
+      }
       const t = beat(word.start, Math.max(0.065, Math.min(0.24, (word.end - word.start) * 0.78)))
       const ease = 1 - (1 - t) ** 3
       const phrase = 1 - (1 - beat(word.start, Math.min(0.32, (word.end - word.start) * 0.8))) ** 3

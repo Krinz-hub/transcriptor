@@ -15,6 +15,7 @@ import re
 import subprocess
 import tempfile
 from typing import Dict, List, Any, Optional, Tuple, Callable, Set
+from src.export.motion import draw_motion, word_motion
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 from src.asr.audio_utils import get_media_metadata
@@ -271,6 +272,9 @@ def render_caption_image(
         disable_highlight = bool(style.get("disable_highlight", False))
 
         mode = style.get("animation")
+        custom = word_motion(style, font_fam)
+        if custom and frame_time is None:
+            frame_time = block["end"]
         longest = max((base_font.getlength(t) for t in display_words), default=0)
         if longest > width * .84:
             font_size = max(1, int(font_size * width * .84 / longest))
@@ -351,6 +355,18 @@ def render_caption_image(
                     continue
 
                 is_active = (active_idx is not None and orig_idx == active_idx)
+                if custom:
+                    current = is_active and not disable_highlight
+                    past = mode == "karaoke" and active_idx is not None and orig_idx < active_idx
+                    use_accent = custom != "karaoke" and (current or past)
+                    draw_motion(im, custom, raw_word_objs[orig_idx], frame_time, m["displayText"],
+                                cur_x + m["width"]/2, line_y, base_font,
+                                style["active_color" if use_accent else "text_color"], style,
+                                outline=outline_w*2,
+                                box=current and mode == "marker" and custom != "highlight",
+                                glow=.34 if current and mode == "glow_pulse" else 0)
+                    cur_x += m["width"] + space_w
+                    continue
                 if is_active and not disable_highlight:
                     active_draw_info = (cur_x, line_y, m)
                     cur_x += m["width"] + space_w
@@ -548,6 +564,7 @@ def _stream_caption_frames_to_ffmpeg(
     shift_sec = float(style.get("timing_shift_ms", 0) or 0) / 1000.0
     show_prog = bool(style.get("progress_bar"))
 
+    timed = style.get("keyword_scale") or word_motion(style, style.get("font_family"))
     last_key = None
     last_bytes = None
     blank_bytes = Image.new("RGBA", (res_x, res_y), (0, 0, 0, 0)).tobytes()
@@ -567,8 +584,8 @@ def _stream_caption_frames_to_ffmpeg(
             else:
                 block_id = block.get("id") if block is not None else None
                 ws_key = tuple(sorted(word_states.items())) if word_states is not None else None
-                # Paired effects also depend on phrase timing and previous words.
-                pair_time = eff_t if style.get("keyword_scale") else None
+                # Per-font animations use the media time even between active word changes.
+                pair_time = eff_t if timed else None
                 key = (block_id, active_idx, anim_state, ws_key, prog_px, pair_time)
                 if key != last_key or last_bytes is None:
                     im = render_caption_image(

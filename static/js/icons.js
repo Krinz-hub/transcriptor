@@ -20,6 +20,7 @@ const paths = {
   refresh: 'M21 4v6h-6M3 20v-6h6M21 10a9 9 0 0 0-17-2m-1 6a9 9 0 0 0 17 2',
   captions: 'M2 5h20v14H2ZM6 10h4m4 0h3m-11 4h12',
   styles: 'M3 5h18m-18 7h18M3 19h18M8 3v4m9 3v4m-8 3v4',
+  animation: 'M10 5l11 7-11 7ZM3 8h3M1 12h5M3 16h3',
   trash: 'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7',
 }
 export const icon = (key) =>

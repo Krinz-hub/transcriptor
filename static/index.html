@@ -113,6 +113,7 @@
           <div class="tabs">
             <button id="captionsTab" aria-pressed="true"><i data-icon="captions"></i>Captions</button>
             <button id="styleTab" aria-pressed="false"><i data-icon="styles"></i>Style</button>
+            <button id="motionTab" aria-pressed="false"><i data-icon="animation"></i>Animate</button>
             <button id="soundTab" aria-pressed="false"><i data-icon="volume"></i>Sounds</button>
           </div>
           <div id="captions">
@@ -124,6 +125,21 @@
               </button>
             </div>
             <div id="blocks"></div>
+          </div>
+          <div id="animate" hidden>
+            <div class="row"><h2>Word animation</h2><button id="motionReset" class="plain">Reset</button></div>
+            <div class="motionPreview">
+              <canvas id="motionSample" width="720" height="208" aria-label="Animation preview"></canvas>
+              <button id="replayMotion" class="icon" aria-label="Replay animation" title="Replay animation"><i data-icon="refresh"></i></button>
+            </div>
+            <div id="motionTarget" role="group" aria-label="Apply animation to">
+              <button data-field="">All words<small></small></button>
+              <button data-field="font_family">Main font<small></small></button>
+              <button data-field="keyword_font">Accent font<small></small></button>
+            </div>
+            <p id="motionScope"></p>
+            <div id="motionChoices" role="group" aria-label="Animation type"></div>
+            <p id="motionHint"></p>
           </div>
           <div id="sounds" hidden>
             <div class="row">

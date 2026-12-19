@@ -4,6 +4,7 @@ import { presetTile, loadPair, focusIndex } from './pairs.js'
 import { icon } from './icons.js'
 import { presets, styleFor } from './panels/templates.js'
 import { soundPanel } from './sounds.js'
+import { animationPanel } from './panels/animate.js'
 import { paint } from './canvas.js'
 
 const $ = (id) => document.getElementById(id)
@@ -15,6 +16,7 @@ const uid = () => Array.from(crypto.getRandomValues(new Uint32Array(4)), (x) => 
 const api = '/api/projects'
 const modal = $('modal')
 const sounds = soundPanel(video, () => project, changed, warn)
+const animations = animationPanel(() => project, changed, warn)
 const initialStyle = new URLSearchParams(location.search).get('style')
 let project,
   selected = presets.find((p) => p.id === initialStyle) || presets[0],
@@ -54,6 +56,9 @@ function tiles(container, items) {
       if (container === $('gallery')) selected = p
       else {
         const next = styleFor(p)
+        // Keep project motion settings attached to their original faces.
+        if (project.style.word_motion) next.word_motion = project.style.word_motion
+        if (project.style.font_motions) next.font_motions = project.style.font_motions
         const oldDefault = project.style.template_id === 'studio' ? 54 : 74
         if (project.style.position_y !== oldDefault) next.position_y = project.style.position_y
         project.style = next
@@ -445,23 +450,21 @@ $('name').oninput = (e) => {
   project.name = e.target.value.trim() || 'Untitled'
   changed()
 }
-function tab(style, sound = false) {
-  $('sounds').hidden = !sound
-  $('soundTab').setAttribute('aria-pressed', sound)
-  $('tune').hidden = !style
-  $('captions').hidden = style || sound
-  $('styleTab').setAttribute('aria-pressed', style)
-  $('captionsTab').setAttribute('aria-pressed', !style && !sound)
-  if (!style) {
-    const label = 'Timing and emphasis'
+const panels = { captionsTab: 'captions', styleTab: 'tune', motionTab: 'animate', soundTab: 'sounds' }
+function tab(selected = 'captionsTab') {
+  for (const [button, panel] of Object.entries(panels)) {
+    $(button).setAttribute('aria-pressed', button === selected)
+    $(panel).hidden = button !== selected
+  }
+  if (selected === 'motionTab') animations.open()
+  else animations.stop()
+  if (selected === 'captionsTab') {
     for (const edit of $('blocks').querySelectorAll('.block button:nth-child(3)')) {
-      edit.title = edit.ariaLabel = label
+      edit.title = edit.ariaLabel = 'Timing and emphasis'
     }
   }
 }
-$('soundTab').onclick = () => tab(false, true)
-$('styleTab').onclick = () => tab(true)
-$('captionsTab').onclick = () => tab(false)
+for (const id of Object.keys(panels)) $(id).onclick = () => tab(id)
 
 // Preserve recorded boundaries for spelling fixes, redistribute only when length changes.
 function setWords(block, text) {
@@ -722,7 +725,7 @@ $('recap').onclick = () => {
         )
       renderBlocks()
       changed()
-      tab(false)
+      tab()
     })
   }
 }
@@ -785,6 +788,7 @@ async function route() {
           : null
     created = null
     if (location.hash.slice(1) !== id) return
+    animations.stop()
     project = p
     $('nav').hidden = $('home').hidden = !!p
     $('editNav').hidden = $('editor').hidden = !p
@@ -814,7 +818,7 @@ async function route() {
     await sounds.setup()
     syncStyle()
     renderBlocks()
-    tab(false)
+    tab()
     window.scrollTo(0, 0)
   } catch (e) {
     warn(e)

@@ -1,3 +1,4 @@
+import { drawMotion, wordMotion } from './motion.js'
 import { paintPair } from './pairs.js'
 // Mirror renderer.py's normalized word timing and baseline placement.
 function motion(type, elapsed, duration, unit) {
@@ -40,6 +41,7 @@ export function paint(canvas, block, style, time) {
   if (!block) return
   if (style.keyword_scale) return paintPair(ctx, block, style, time)
   const type = style.animation
+  const custom = wordMotion(style, style.font_family)
   const unit = height / 1080
   const family = style.italic ? 'Editorial' : style.font_family === 'Anton' ? 'Anton' : 'Inter'
   const font = (size) => (family === 'Inter' ? '700 ' : '') + Math.round(size) + 'px ' + family
@@ -87,6 +89,19 @@ export function paint(canvas, block, style, time) {
       const word = words[i]
       if (time < word.start) continue
       const current = active === i && !style.disable_highlight
+      if (custom) {
+        ctx.font = font(size)
+        const color =
+          custom !== 'karaoke' && (current || (type === 'karaoke' && i < active))
+            ? style.active_color
+            : style.text_color
+        drawMotion(ctx, custom, word, time, text, mid, baseline, size, color, style, {
+          outline: 6 * style.outline_width * unit,
+          box: current && type === 'marker' && custom !== 'highlight',
+          glow: current && type === 'glow_pulse' ? 0.34 : 0,
+        })
+        continue
+      }
       const elapsed = Math.max(0, time - word.start)
       const duration = Math.max(0.06, word.end - word.start)
       const [scale, dy, alpha] =

@@ -4,6 +4,7 @@ import math
 from pathlib import Path
 import re
 
+from src.export.motion import draw_motion, word_motion
 from PIL import ImageDraw, ImageFont
 
 from src.export.shine import draw_shine
@@ -128,6 +129,14 @@ def draw_pair(image, block, style, time):
             mid = x + w/2
             x += w + size*.28
             if time < word["start"]:
+                continue
+            custom = word_motion(style, item["name"])
+            if custom:
+                color = style["active_color" if hero else "text_color"]
+                draw_motion(image, custom, word, time, text, mid, baseline,
+                            face(item["name"], px), color, style,
+                            outline=max(1, px * (.018 if poster else .045)),
+                            box=hero and mode == "tape" and custom != "highlight")
                 continue
             t = beat(time, word["start"], max(.065, min(.24, (word["end"]-word["start"])*.78)))
             ease = 1 - (1-t)**3

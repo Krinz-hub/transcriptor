@@ -2,6 +2,7 @@
 from functools import lru_cache
 from math import ceil
 
+from src.export.motion import draw_motion, word_motion
 from PIL import Image, ImageDraw, ImageFilter
 
 
@@ -54,6 +55,14 @@ def draw_studio(image, words, key, style, time, face):
         elapsed = time-words[i]["start"]
         if elapsed < 0:
             return
+        name = style["keyword_font" if accent or cut else "font_family"]
+        custom = word_motion(style, name)
+        if custom:
+            draw_motion(image, custom, words[i], time, texts[i], x, y,
+                        face(name, round(font.size * scale)),
+                        style["active_color"] if accent else white, style,
+                        glow=style.get("glow_percent", 90)*.003 if accent else 0)
+            return
         duration = min(.22, max(.065, (words[i]["end"]-words[i]["start"])*.79))
         t = min(1, elapsed/duration)
         ease = 1-(1-t)**3
@@ -87,11 +96,14 @@ def draw_studio(image, words, key, style, time, face):
     fit = min(1, limit/max(1, span(above), heavy.getlength(texts[key]), span(below)))
     age = max(0, time-words[key]["start"])
     zoom = .885+.115*(1-(1-min(1, age/.58))**2)
-    scale = fit*zoom
-    # Keep the lead-in steady while each word rises to a common baseline.
-    baseline = anchor + heavy.size*scale*(.66 if above else .34 if not below else .07)
-    if below:
-        baseline = min(baseline, height*.98-body.size*scale*1.38)
+    scale = fit if word_motion(style, style["font_family"]) else fit*zoom
+    accent_scale = fit if word_motion(style, style["keyword_font"]) else fit*zoom
+
+    def center(s):
+        y = anchor + heavy.size*s*(.66 if above else .34 if not below else .07)
+        return min(y, height*.98-body.size*s*1.38) if below else y
+
+    baseline = center(scale)
     clearance = .18 if any(c in "gjpqy" for i in above for c in texts[i]) else 0
     for indices, y in [(above, baseline-heavy.size*scale*(.79+clearance)),
                        (below, baseline+body.size*scale*1.12)]:
@@ -99,4 +111,4 @@ def draw_studio(image, words, key, style, time, face):
         for i in indices:
             stamp(i, body, x+widths[i]*scale/2, y, scale)
             x += (widths[i]+gap)*scale
-    stamp(key, heavy, width/2, baseline, scale, accent=True)
+    stamp(key, heavy, width/2, center(accent_scale), accent_scale, accent=True)

@@ -1090,3 +1090,151 @@ input[type='color'] {
 .block.check .stamp {
   color: #ffcf88;
 }
+
+/* Keep the target and sample visible while browsing word animations. */
+.tabs {
+  gap: 2px;
+  padding-inline: 5px;
+}
+.tabs button {
+  gap: 5px;
+  padding-inline: 2px;
+  font-size: 14px;
+}
+#animate {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+  padding: 12px 18px 0;
+}
+#animate h2 {
+  font-size: 18px;
+}
+#motionReset {
+  color: #ff8a6e;
+  font-size: 13px;
+  height: 32px;
+}
+.motionPreview {
+  position: relative;
+  flex: none;
+  margin: 9px 0 14px;
+  height: clamp(86px, 13vh, 128px);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: radial-gradient(ellipse at 45% 110%, #27243a, transparent 85%), #0e0e13;
+}
+#motionSample {
+  object-fit: contain;
+}
+#replayMotion {
+  position: absolute;
+  bottom: 6px;
+  right: 6px;
+  background: #1f1f27cc;
+  width: 30px;
+  height: 30px;
+}
+#replayMotion svg,
+#replayMotion i {
+  width: 15px;
+  height: 15px;
+}
+#motionTarget,
+#motionChoices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+#motionTarget:has([hidden]) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#motionTarget button,
+#motionChoices button {
+  padding: 0 3px;
+  font-size: 13px;
+}
+#motionTarget button {
+  flex-direction: column;
+  gap: 1px;
+  height: 52px;
+  font-weight: 600;
+}
+#motionTarget small {
+  font-size: 12px;
+  color: #bcbcc7;
+  font-weight: 400;
+}
+#animate button[aria-pressed='true'] {
+  color: #ff947b;
+  background: #38221f;
+  border-color: var(--accent);
+}
+#motionScope {
+  font-size: 13px;
+  color: #d3d3dc;
+  margin: 10px 0;
+  text-align: center;
+}
+#motionChoices {
+  min-height: 0;
+  overflow: auto;
+  align-content: start;
+  padding: 0 5px 10px;
+  margin: 0 -5px;
+  scrollbar-width: thin;
+  border-block: 1px solid var(--line);
+}
+#motionChoices h3 {
+  grid-column: 1/-1;
+  margin: 9px 0 2px;
+  text-transform: uppercase;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.09em;
+  color: var(--muted);
+}
+#motionChoices button {
+  height: 38px;
+}
+#motionHint {
+  font-size: 12px;
+  padding: 10px 0;
+}
+@media (max-width: 980px) {
+  .tabs button {
+    font-size: 13px;
+  }
+}
+@media (max-width: 740px) {
+  #animate {
+    padding: 6px 12px 0;
+  }
+  .motionPreview {
+    height: 68px;
+    margin: 4px 0 7px;
+  }
+  #motionTarget button {
+    height: 43px;
+  }
+  #motionScope {
+    margin: 5px 0;
+    font-size: 12px;
+  }
+  #motionHint {
+    padding: 5px 0;
+    font-size: 11px;
+  }
+  #motionChoices {
+    min-height: 105px;
+  }
+  .panel:has(#animate:not([hidden])) {
+    height: max(52dvh, 395px);
+  }
+}
+@media (max-width: 410px) {
+  .tabs i {
+    display: none;
+  }
+}

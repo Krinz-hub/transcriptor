@@ -43,7 +43,11 @@
     const p = {
       aspect_ratio: '9:16',
       caption_blocks: [b],
-      style: styleFor(presets[0]),
+      style: {
+        ...styleFor(presets[0]),
+        word_motion: 'pop',
+        font_motions: { [presets[0].keyword]: 'typewriter' },
+      },
       sfx_track: {
         enabled: false,
         id: 'ui_pop_01',

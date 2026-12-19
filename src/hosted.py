@@ -15,6 +15,7 @@ from fastapi import HTTPException
 from fastapi.responses import JSONResponse
 from src.storage.project_store import ProjectStore
 from src.export.sound import CATALOG
+from src.export.motion import EFFECTS
 
 HOSTED = os.getenv("CAPBOX_HOSTED") == "1"
 ROOT = Path(os.environ.get("CAPBOX_DATA", "data/hosted")) / "sessions"
@@ -134,7 +135,16 @@ def validate_update(data, duration):
         style = data.get("style", {})
         if not all(
             isinstance(v, (str, int, float, bool)) and len(str(v)) <= 512
-            for v in style.values()
+            for key, v in style.items() if key != "font_motions"
+        ):
+            raise ValueError
+        allowed = EFFECTS | {"preset", "off"}
+        if style.get("word_motion", "preset") not in allowed:
+            raise ValueError
+        overrides = style.get("font_motions", {})
+        if not isinstance(overrides, dict) or len(overrides) > 48 or not all(
+            re.fullmatch(r"[a-zA-Z0-9 ]{1,64}", name) and effect in allowed
+            for name, effect in overrides.items()
         ):
             raise ValueError
         for k, low, high in [
