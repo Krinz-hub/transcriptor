@@ -18,6 +18,8 @@ from typing import Dict, List, Any, Optional, Tuple, Callable, Set
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 from src.asr.audio_utils import get_media_metadata
+from src.export.pairs import draw_pair
+from src.export.sound import make_stem, mix_filter
 from src.export.subtitle_writer import filter_blocks_by_range
 
 _FONT_CACHE: Dict[tuple, ImageFont.FreeTypeFont] = {}
@@ -85,10 +87,10 @@ def get_font(family: str, size: int, italic: bool = False) -> Any:
     clean_fam = family.replace(" ", "")
 
     candidates = []
-    if family in ("Times New Roman MT", "Times New Roman"):
+    if family in ("Times New Roman MT", "Times New Roman", "Tinos"):
         if italic:
             candidates.extend([
-                os.path.join(custom_dir, "TimesNewRomanMT-BoldItalic.ttf"),
+                os.path.join(custom_dir, "Tinos-BoldItalic.ttf"),
                 os.path.join(custom_dir, "TimesNewRomanMT-Italic.ttf"),
                 "/System/Library/Fonts/Supplemental/Times New Roman Bold Italic.ttf",
                 "/System/Library/Fonts/Supplemental/Times New Roman Italic.ttf",
@@ -175,6 +177,11 @@ def compute_word_animation_state(
         offset_y = 20.0 * (1.0 - ease_out) * y_unit
         alpha = min(1.0, ease_out * 1.15)
         scale = 0.94 + 0.06 * ease_out
+    elif anim_type in ("marker", "none", "karaoke"):
+        remaining = (1-attack_prog)**2
+        scale = 1-.16*remaining
+        offset_y = 14*remaining*y_unit
+        alpha = 1-.55*remaining
     elif anim_type in ("pop", "bounce"):
         if attack_prog < 1.0:
             scale = 1.0 + 0.16 * math.sin(attack_prog * math.pi)
@@ -190,7 +197,7 @@ def compute_word_animation_state(
     elif anim_type == "slide_up":
         ease = 1.0 - (1.0 - attack_prog) ** 2
         offset_y = (10.0 * (1.0 - ease) - 4.0 * ease) * y_unit
-    elif anim_type == "zoom_in":
+    elif anim_type in ("zoom_in", "solo"):
         scale = 0.90 + 0.14 * _ease_out_back(attack_prog)
     elif anim_type == "fade":
         alpha = min(1.0, 0.35 + 0.65 * attack_prog)
@@ -221,6 +228,7 @@ def render_caption_image(
     progress_ratio: Optional[float] = None,
     anim_state: Optional[Tuple[float, int, float, float]] = None,
     word_states: Optional[Dict[int, Tuple[float, int, float, float]]] = None,
+    frame_time: Optional[float] = None,
 ) -> Image.Image:
     """
     Renders a single transparent RGBA caption frame with base-layout stability,
@@ -229,7 +237,9 @@ def render_caption_image(
     im = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     draw = ImageDraw.Draw(im)
 
-    if block is not None:
+    if block is not None and style.get("keyword_scale"):
+        draw_pair(im, block, style, block["end"] if frame_time is None else frame_time)
+    elif block is not None:
         font_fam = style.get("font_family", "Baloo 2")
         is_pairing = (font_fam == "Inter + Times New Roman MT")
         font_size_scale = float(style.get("font_size", 100)) / 100.0
@@ -242,7 +252,7 @@ def render_caption_image(
                 if use_serif_italic:
                     return get_font("Times New Roman MT", target_px, italic=True)
                 return get_font("Inter", target_px, italic=False)
-            return get_font(font_fam, target_px, italic=False)
+            return get_font(font_fam, target_px, italic=style.get("italic", False))
 
         base_font = pick_font(False)
         words = [w for w in block.get("words", []) if w.get("type", "word") == "word"]
@@ -260,8 +270,16 @@ def render_caption_image(
         essential_indices = select_essential_word_indices(raw_word_objs) if is_pairing else set()
         disable_highlight = bool(style.get("disable_highlight", False))
 
-        space_bbox = base_font.getbbox(" ")
-        space_w = space_bbox[2] - space_bbox[0]
+        mode = style.get("animation")
+        longest = max((base_font.getlength(t) for t in display_words), default=0)
+        if longest > width * .84:
+            font_size = max(1, int(font_size * width * .84 / longest))
+            base_font = pick_font(False)
+        if mode == "solo" and active_idx is not None:
+            display_words = [display_words[active_idx]]
+            raw_word_objs = [raw_word_objs[active_idx]]
+            active_idx = 0
+        space_w = round(max(base_font.getlength(" "), font_size * (.36 if mode == "marker" else .22)))
 
         scale_val, offset_y, alpha_val, glow_bonus = anim_state or (1.08 if active_idx is not None else 1.0, 0, 1.0, 0.0)
 
@@ -271,8 +289,7 @@ def render_caption_image(
             is_hl = bool(raw_word_objs[idx].get("is_highlight", False))
             is_essential = is_pairing and (idx in essential_indices)
             wf = pick_font(is_essential)
-            bbox = wf.getbbox(dw)
-            ww = bbox[2] - bbox[0]
+            ww = round(wf.getlength(dw))
             word_metrics.append({
                 "displayText": dw,
                 "width": ww,
@@ -312,6 +329,8 @@ def render_caption_image(
             box_pad = int(round(16 * (height / 1080.0)))
             box_color = style.get("box_color", "#000000B3")
             for l_idx, line in enumerate(lines):
+                if word_states is not None and line["words"][0][0] not in word_states:
+                    continue
                 ly = start_y + l_idx * line_h
                 lx = (width - line["width"]) // 2
                 draw.rounded_rectangle(
@@ -345,6 +364,8 @@ def render_caption_image(
                 w_draw_y = line_y + w_off_y
 
                 fill_color = style.get("keyword_color", "#FFDF00") if (m["is_highlight"] and not disable_highlight) else style.get("text_color", "#FFFFFF")
+                if mode == "karaoke" and active_idx is not None and orig_idx < active_idx:
+                    fill_color = style.get("active_color", "#FFDF00")
                 if shadow_pct > 0:
                     s_off = max(2, int(round(4 * (height / 1080.0))))
                     draw.text((w_draw_x + s_off, w_draw_y + s_off), m["displayText"], font=wf, fill=_hex_to_rgba("#000000", 0.69 * w_alpha), anchor="ls")
@@ -373,26 +394,37 @@ def render_caption_image(
             draw_y = line_y + offset_y
 
             glow_color = style.get("active_color", "#D4FF3F")
-            glow_pad = int(round(40 * (height / 1080.0)))
-            gw = a_w + glow_pad * 2
-            gh = int(round(active_font_size * 1.8)) + glow_pad * 2
-            glow_img = Image.new("RGBA", (max(1, gw), max(1, gh)), (0, 0, 0, 0))
-            g_draw = ImageDraw.Draw(glow_img)
-            g_stroke = outline_w + int(round((12 * (height / 1080.0)) + glow_bonus))
-            g_draw.text(
-                (glow_pad, glow_pad + int(round(active_font_size * 1.35))),
-                m["displayText"],
-                font=active_font,
-                fill=_hex_to_rgba(glow_color, alpha_val),
-                stroke_width=g_stroke,
-                stroke_fill=_hex_to_rgba(glow_color, alpha_val),
-                anchor="ls",
-            )
-            blur_r = max(1, int(round((12 * (height / 1080.0)) + glow_bonus * 0.5)))
-            glow_blurred = glow_img.filter(ImageFilter.GaussianBlur(radius=blur_r))
-            gx = draw_x - glow_pad
-            gy = draw_y - int(round(active_font_size * 1.35)) - glow_pad
-            im.alpha_composite(glow_blurred, (gx, gy))
+            if mode == "marker":
+                pad = round(font_size * .13)
+                draw.rounded_rectangle(
+                    (cur_x-pad, draw_y-font_size*.94, cur_x+m["width"]+pad, draw_y+font_size*.24),
+                    radius=round(font_size*.16), fill=glow_color)
+                glow_color = "#FFFFFF"
+            if style.get("glow_percent", 0) or mode in ("glow_pulse", "neon_glow"):
+                glow_pad = int(round(40 * (height / 1080.0)))
+                gw = a_w + glow_pad * 2
+                gh = int(round(active_font_size * 1.8)) + glow_pad * 2
+                glow_img = Image.new("RGBA", (max(1, gw), max(1, gh)), (0, 0, 0, 0))
+                g_draw = ImageDraw.Draw(glow_img)
+                g_stroke = outline_w + int(round((12 * (height / 1080.0)) + glow_bonus))
+                g_draw.text(
+                    (glow_pad, glow_pad + int(round(active_font_size * 1.35))),
+                    m["displayText"],
+                    font=active_font,
+                    fill=_hex_to_rgba(glow_color, alpha_val),
+                    stroke_width=g_stroke,
+                    stroke_fill=_hex_to_rgba(glow_color, alpha_val),
+                    anchor="ls",
+                )
+                blur_r = max(1, int(round((12 * (height / 1080.0)) + glow_bonus * 0.5)))
+                glow_blurred = glow_img.filter(ImageFilter.GaussianBlur(radius=blur_r))
+                gx = draw_x - glow_pad
+                gy = draw_y - int(round(active_font_size * 1.35)) - glow_pad
+                im.alpha_composite(glow_blurred, (gx, gy))
+
+            elif shadow_pct > 0:
+                draw.text((draw_x, draw_y+round(4*height/1080)), m["displayText"], font=active_font,
+                          fill=_hex_to_rgba("#000000", .69 * alpha_val), anchor="ls")
 
             draw.text(
                 (draw_x, draw_y),
@@ -454,7 +486,7 @@ def _find_active_block_and_word(
             continue
         next_b = blocks[idx + 1] if idx + 1 < len(blocks) else None
         bridge_end = next_b["start"] if (next_b and (next_b["start"] - b_end) < 0.35) else b_end
-        if b_start <= effective_time <= bridge_end:
+        if b_start <= effective_time < bridge_end:
             active_block = b
             break
 
@@ -469,24 +501,28 @@ def _find_active_block_and_word(
     active_word = None
     for w_idx, w in enumerate(words):
         w_start = w.get("start", active_block["start"])
-        next_start = words[w_idx + 1].get("start", w_start) if (w_idx + 1 < len(words)) else max(w.get("end", w_start), active_block["end"])
+        next_start = words[w_idx + 1].get("start", w_start) if (w_idx + 1 < len(words)) else float("inf")
         if w_start <= effective_time < next_start:
             active_idx = w_idx
             active_word = w
             break
 
     word_states = None
-    if anim_type == "word_slide_in":
+    if anim_type in ("pop","bounce","hormozi","glow_pulse","slide_up","zoom_in","fade",
+                     "marker","karaoke","none","word_slide_in"):
         word_states = {}
         for w_idx, w in enumerate(words):
             w_start = w.get("start", active_block["start"])
             if effective_time < w_start:
                 continue
             w_dur = max(0.06, w.get("end", w_start + 0.2) - w_start)
-            word_states[w_idx] = compute_word_animation_state(
-                "word_slide_in", effective_time - w_start, w_dur, height
+            word_states[w_idx] = (
+                compute_word_animation_state(anim_type, effective_time-w_start, w_dur, height)
+                if w_idx == active_idx or anim_type == "word_slide_in" else (1., 0, 1., 0.)
             )
 
+    if active_idx is None and word_states is None:
+        active_idx, active_word = 0, words[0]
     if active_idx is None or active_word is None:
         return active_block, None, (1.0, 0, 1.0, 0.0), word_states
 
@@ -531,7 +567,9 @@ def _stream_caption_frames_to_ffmpeg(
             else:
                 block_id = block.get("id") if block is not None else None
                 ws_key = tuple(sorted(word_states.items())) if word_states is not None else None
-                key = (block_id, active_idx, anim_state, ws_key, prog_px)
+                # Paired effects also depend on phrase timing and previous words.
+                pair_time = eff_t if style.get("keyword_scale") else None
+                key = (block_id, active_idx, anim_state, ws_key, prog_px, pair_time)
                 if key != last_key or last_bytes is None:
                     im = render_caption_image(
                         block,
@@ -542,6 +580,7 @@ def _stream_caption_frames_to_ffmpeg(
                         progress_ratio=prog_ratio,
                         anim_state=anim_state,
                         word_states=word_states,
+                        frame_time=pair_time,
                     )
                     last_bytes = im.tobytes()
                     last_key = key
@@ -592,6 +631,8 @@ class LocalRenderer:
         range_to: Optional[float] = None,
         fps: int = 30,
         progress_callback: Optional[Callable[[str, str, float], None]] = None,
+        sfx_track=None,
+        include_audio: bool = True,
     ) -> str:
         """
         Renders complete video with burned-in kinetic customized subtitles and framing.
@@ -606,8 +647,9 @@ class LocalRenderer:
         res_x, res_y = aspect_map.get(aspect_ratio, (1080, 1920))
 
         if resolution_preset == "720":
-            res_x = int(res_x * 720 / (res_y if res_y > res_x else res_x))
-            res_y = int(res_y * 720 / (res_y if res_y > res_x else res_x))
+            factor = 720 / min(res_x, res_y)
+            res_x = int(res_x * factor)
+            res_y = int(res_y * factor)
             res_x -= res_x % 2
             res_y -= res_y % 2
 
@@ -628,7 +670,7 @@ class LocalRenderer:
         crf_map = {"max": "18", "high": "22", "small": "28"}
         crf = crf_map.get(quality_preset, "22")
 
-        cmd = ["ffmpeg", "-y"]
+        cmd = ["ffmpeg", "-loglevel", "error", "-y"]
         if range_from > 0:
             cmd.extend(["-ss", str(range_from)])
         if range_to is not None:
@@ -640,7 +682,7 @@ class LocalRenderer:
             cmd.extend([
                 "-filter_complex", filter_complex,
                 "-map", "[out]",
-                "-map", "0:a?",
+                *(["-map","0:a?"] if include_audio else ["-an"]),
                 "-c:v", "libx264",
                 "-preset", "fast",
                 "-crf", crf,
@@ -662,27 +704,38 @@ class LocalRenderer:
         else:
             total_dur = max([b.get("end", 0.0) for b in blocks] + [1.0])
 
-        cmd.extend([
-            "-f", "rawvideo",
-            "-pix_fmt", "rgba",
-            "-s", f"{res_x}x{res_y}",
-            "-r", str(fps),
-            "-i", "pipe:0",
-            "-filter_complex", f"{base_filter};[bg][1:v]overlay=0:0:shortest=1[out]",
-            "-map", "[out]",
-            "-map", "0:a?",
-            "-c:v", "libx264",
-            "-preset", "fast",
-            "-crf", crf,
-            "-pix_fmt", "yuv420p",
-            "-c:a", "aac",
-            "-b:a", "192k",
-            output_path,
-        ])
+        with tempfile.TemporaryDirectory() as tmp:
+            cmd.extend([
+                "-f", "rawvideo",
+                "-pix_fmt", "rgba",
+                "-s", f"{res_x}x{res_y}",
+                "-r", str(fps),
+                "-i", "pipe:0",
+            ])
+            graph = f"{base_filter};[bg][1:v]overlay=0:0:shortest=1[out]"
+            audio = "0:a?"
+            if include_audio and sfx_track:
+                stem = os.path.join(tmp, "effects.wav")
+                if make_stem(stem, sfx_track, range_from, total_dur):
+                    cmd.extend(["-i", stem])
+                    graph += ";" + mix_filter(2)
+                    audio = "[mixed]"
+            cmd.extend([
+                "-filter_complex", graph,
+                "-map", "[out]",
+                *(["-map",audio] if include_audio else ["-an"]),
+                "-c:v", "libx264",
+                "-preset", "fast",
+                "-crf", crf,
+                "-pix_fmt", "yuv420p",
+                "-c:a", "aac",
+                "-b:a", "192k",
+                output_path,
+            ])
 
-        proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        _stream_caption_frames_to_ffmpeg(proc, blocks, style, res_x, res_y, total_dur, fps, progress_callback=progress_callback)
-        _, stderr_bytes = proc.communicate()
+            proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            _stream_caption_frames_to_ffmpeg(proc, blocks, style, res_x, res_y, total_dur, fps, progress_callback=progress_callback)
+            _, stderr_bytes = proc.communicate()
         if proc.returncode != 0:
             raise RuntimeError(f"FFmpeg render failed: {stderr_bytes.decode('utf-8', errors='ignore')}")
         return output_path
@@ -716,7 +769,7 @@ class LocalRenderer:
         blocks = sorted(blocks, key=lambda b: b.get("start", 0.0))
 
         cmd = [
-            "ffmpeg", "-y",
+            "ffmpeg", "-loglevel", "error", "-y",
             "-f", "rawvideo",
             "-pix_fmt", "rgba",
             "-s", f"{res_x}x{res_y}",

@@ -7,52 +7,22 @@ Enforces:
 3. English spans preserved untouched in Latin script.
 4. Rule-based Devanagari -> Roman transliteration with Hindi schwa-deletion heuristics.
 5. Filler removal, pause cutting, and profanity masking.
-6. Word-count and timestamp invariant processing (safeguard against drift).
+6. Preserve outer timestamps when correcting a word boundary.
 """
 
+import json
 import re
+from pathlib import Path
 import unicodedata
 from typing import Dict, List, Optional, Tuple, Any
 from indic_transliteration import sanscript
 
 from src.asr.lexicon import CANONICAL_SPELLINGS, ENGLISH_PRESERVED_WORDS, FILLER_WORDS, PROFANITY_WORDS
 
-# High-frequency Devanagari exact word matches for immediate canonical transliteration
-EXACT_DEVA_TO_HINGLISH: Dict[str, str] = {
-    "नमस्ते": "namaste", "नमस्कार": "namaskar",
-    "क्या": "kya", "क्यों": "kyun", "क्यूं": "kyun", "क्यूँ": "kyun",
-    "है": "hai", "हैं": "hain", "था": "tha", "थी": "thi", "थे": "the", "हूँ": "hoon", "हूं": "hoon",
-    "नहीं": "nahi", "नही": "nahi", "ना": "na", "मत": "mat",
-    "मुझे": "mujhe", "मुझको": "mujhko", "मैं": "main", "मेरा": "mera", "मेरी": "meri", "मेरे": "mere",
-    "तुझे": "tujhe", "तुम": "tum", "तुम्हारा": "tumhara", "तुम्हारी": "tumhari", "तुम्हारे": "tumhare",
-    "आप": "aap", "आपका": "aapka", "आपकी": "aapki", "आपके": "aapke",
-    "हम": "hum", "हमारा": "humara", "हमारी": "humari", "हमारे": "humare", "हमें": "hume",
-    "यह": "ye", "ये": "ye", "वह": "wo", "वो": "wo",
-    "इस": "is", "उस": "us", "इन": "in", "उन": "un",
-    "और": "aur", "लेकिन": "lekin", "मगर": "magar", "पर": "par",
-    "तो": "toh", "भी": "bhi", "ही": "hi", "से": "se", "को": "ko", "का": "ka", "की": "ki", "के": "ke", "में": "mein",
-    "करना": "karna", "कर": "kar", "करो": "karo", "किया": "kiya", "किए": "kiye", "रहा": "raha", "रही": "rahi", "रहे": "rahe",
-    "होगा": "hoga", "होगी": "hogi", "होंगे": "honge", "होता": "hota", "होती": "hoti", "होते": "hote",
-    "दोस्तो": "dosto", "दोस्तों": "dosto", "दोस्त": "dost", "भाई": "bhai", "यार": "yaar",
-    "बहुत": "bahut", "ज्यादा": "zyada", "कम": "kam", "अच्छा": "achha", "अच्छी": "achhi", "अच्छे": "achhe",
-    "ठीक": "thik", "सही": "sahi", "गलत": "galat", "बात": "baat", "काम": "kaam", "समय": "samay", "वक्त": "waqt",
-    "आज": "aaj", "कल": "kal", "अब": "ab", "तब": "tab", "जब": "jab", "कब": "kab",
-    "यहाँ": "yahan", "वहाँ": "wahan", "कहाँ": "kahan", "जहाँ": "jahan",
-    "कैसे": "kaise", "जैसे": "jaise", "वैसे": "waise", "ऐसे": "aise",
-    "सब": "sab", "कुछ": "kuch", "कोई": "koi", "कौन": "kaun",
-    "वीडियो": "video", "ऑडियो": "audio", "चैनल": "channel", "सब्सक्राइब": "subscribe",
-    "महीने": "mahine", "महीना": "mahina", "महीनों": "mahinon",
-    "क्योंकि": "kyunki", "क्यूंकि": "kyunki",
-    "बड़े": "bade", "बड़े": "bade", "बड़ा": "bada", "बड़ा": "bada",
-    "शायद": "shayad", "सीखना": "seekhna", "सीखे": "seekhe", "सीखा": "seekha",
-    "चाहता": "chahta", "चाहती": "chahti", "चाहते": "chahte", "चाह": "chah", "चाहा": "chaha",
-    "चीजें": "cheezein", "चीज": "cheez",
-    "मैंने": "maine", "उसने": "usne", "हमने": "humne", "आपने": "aapne",
-    "अपने": "apne", "अपना": "apna", "अपनी": "apni", "लोकल": "local",
-    "रिसर्च": "research", "वर्क": "work", "प्रोजेक्ट": "project", "प्रोजेक्ट्स": "projects",
-    "स्क्रैच": "scratch", "ट्रांसफार्मर्स": "transformers", "एलएलएम": "LLM",
-    "फोकस": "focus", "पोस्टिंग": "posting", "अपलोड": "upload"
-}
+# Share exact spellings with the on-device studio.
+EXACT_DEVA_TO_HINGLISH = json.loads(
+    (Path(__file__).resolve().parents[2] / "static/js/hinglish.json").read_text(encoding="utf-8")
+)
 
 
 TECH_ACRONYMS: Dict[str, str] = {
@@ -96,8 +66,6 @@ PHRASE_REPLACEMENTS = [
     (["da", "ta", "hong"], ["deta", "hoon"]),
     (["da", "ta"], ["deta"]),
     (["up", "ko"], ["aapko"]),
-    (["team", "projects"], ["3", "projects"]),
-    (["teem", "projects"], ["3", "projects"]),
     (["poore", "nye"], ["poore", "nahi"]),
     (["poore", "ni"], ["poore", "nahi"]),
     (["chalata", "hai"], ["chalta", "hai"]),
@@ -133,7 +101,7 @@ class HinglishEngine:
         Uses exact high-frequency map first, then ITRANS-based transliteration
         with Hindi schwa-deletion heuristics and phonetic cleanups.
         """
-        cleaned = text.strip()
+        cleaned = unicodedata.normalize("NFC", text.strip()).replace("\u200d", "").replace("\u200c", "")
         if cleaned in EXACT_DEVA_TO_HINGLISH:
             return EXACT_DEVA_TO_HINGLISH[cleaned]
 
@@ -144,7 +112,7 @@ class HinglishEngine:
 
         s = itrans
         # Handle anusvara & nasals
-        s = s.replace('M', 'n').replace('.n', 'n').replace('~n', 'n').replace('.m', 'n')
+        s = s.replace('ॉ', 'o').replace('M', 'n').replace('.n', 'n').replace('~n', 'n').replace('.m', 'n')
         s = s.replace('.d', 'd').replace('hoo.n', 'hoon')
         # Hindi schwa deletion for trailing short 'a'
         if len(s) > 2 and s.endswith('a') and not s.endswith(('aa', 'ya', 'ha', 'ta', 'da', 'na')) and s[-2] not in 'aeiou':
@@ -189,6 +157,9 @@ class HinglishEngine:
             canon = self.project_dictionary[lower_core]
             return f"{prefix}{canon}{suffix}"
 
+        if script_mode == "latin":
+            return raw_word
+
         # 2. Tech acronym casing preservation (LLM, Qwen, VRAM, Unity, etc.)
         if lower_core in TECH_ACRONYMS:
             return f"{prefix}{TECH_ACRONYMS[lower_core]}{suffix}"
@@ -231,6 +202,7 @@ class HinglishEngine:
         """
         shift_sec = timing_shift_ms / 1000.0
         processed = []
+        protected = set()
 
         for item in words:
             token_type = item.get("type", "word")
@@ -255,6 +227,8 @@ class HinglishEngine:
 
             # Word normalization
             normalized_text = self.normalize_word(raw_text, script_mode=script_mode)
+            if cleaned_core in self.project_dictionary:
+                protected.add(len(processed))
 
             # Profanity masking
             if censor_profanity and cleaned_core in PROFANITY_WORDS:
@@ -270,7 +244,38 @@ class HinglishEngine:
                 "type": "word"
             })
 
-        return self._apply_phrase_fixes(processed)
+        if script_mode == "roman":
+            processed = self._normalize_boundaries(processed, protected)
+        return processed if script_mode == "latin" else self._apply_phrase_fixes(processed)
+
+    @staticmethod
+    def _normalize_boundaries(words, protected):
+        """Join split postpositions within a phrase, keeping the outer word times."""
+        result = []
+        previous = None
+        for i, word in enumerate(words):
+            if word["type"] == "spacing":
+                result.append(word)
+                continue
+            if previous is not None and i not in protected:
+                left = result[previous]
+                gap = round(word["start"] - left["end"], 3)
+                # A title can precede a name by a longer beat than a split word.
+                if gap <= 0.38 and left["text"] == "Dr." and word["text"][:1].isupper():
+                    left["text"] = "Doctor"
+                if (
+                    gap <= 0.12
+                    and left["text"].lower() in ("us", "is", "un", "in", "kis", "jis", "aap", "sab")
+                    and not left["text"].isupper()
+                    and word["text"].rstrip(".,!?") in ("ka", "ki", "ke", "ko")
+                ):
+                    left["text"] += word["text"]
+                    left["end"] = word["end"]
+                    del result[previous + 1:]
+                    continue
+            previous = None if i in protected else len(result)
+            result.append(word)
+        return result
 
     @staticmethod
     def _apply_phrase_fixes(words: List[Dict[str, Any]]) -> List[Dict[str, Any]]:

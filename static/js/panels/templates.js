@@ -1,325 +1,259 @@
-/**
- * Templates Panel Controller.
- * Spec Reference: Section 2.3 Panel 2.
- * Independent clean-room preset library:
- * - Completely custom non-infringing preset names.
- * - Zero tier badges or paywalls (everything 100% unlocked).
- */
-
-import { store } from '../store.js';
-import { showToast } from './captions.js';
-
-export const TEMPLATE_LIBRARY = [
+// Each preset travels with the project so offline exports need no template lookup.
+export const presets = [
   {
-    id: 'minimal_punch',
-    name: 'Minimal Punch',
-    cat: 'clean',
-    config: {
-      font_family: 'Baloo 2',
-      font_size: 100,
-      text_case: 'default',
-      text_color: '#FFFFFF',
-      active_color: '#D4FF3F',
-      keyword_color: '#FFDF00',
-      outline_width: 2.0,
-      outline_color: '#000000',
-      shadow_percent: 30,
-      position_y: 80,
-      animation: 'pop'
-    }
+    id: 'studio',
+    name: 'Studio Glow',
+    animation: 'studio_glow',
+    font: 'Inter Tight Medium',
+    keyword: 'Inter Tight ExtraBold',
+    scale: 1.65,
+    color: '#6462ff',
+    sample: 'all done automatically',
   },
   {
-    id: 'cyber_lime',
-    name: 'Cyber Lime',
-    cat: 'bold',
-    config: {
-      font_family: 'Anton',
-      font_size: 110,
-      text_case: 'upper',
-      text_color: '#FFFFFF',
-      active_color: '#D4FF3F',
-      keyword_color: '#00FFFF',
-      outline_width: 3.5,
-      outline_color: '#000000',
-      shadow_percent: 50,
-      position_y: 82,
-      animation: 'glow_pulse'
-    }
+    id: 'editorial',
+    name: 'Editorial',
+    animation: 'lift',
+    color: '#ffdd98',
+    sample: 'The real story',
+    font: 'Inter',
+    keyword: 'Tinos',
+    scale: 1.55,
   },
   {
-    id: 'desi_kalam',
-    name: 'Desi Handwritten',
-    cat: 'indic',
-    config: {
-      font_family: 'Kalam',
-      font_size: 105,
-      text_case: 'default',
-      text_color: '#FFF8E7',
-      active_color: '#FF9F43',
-      keyword_color: '#FECA57',
-      outline_width: 2.0,
-      outline_color: '#1E272E',
-      shadow_percent: 20,
-      position_y: 78,
-      animation: 'slide_up'
-    }
+    id: 'ink',
+    name: 'Scribble',
+    animation: 'ink',
+    color: '#fff175',
+    sample: 'Apna time',
+    font: 'Inter',
+    keyword: 'Kalam',
+    scale: 1.45,
   },
   {
-    id: 'hinglish_bold',
-    name: 'Hinglish Bold',
-    cat: 'indic',
-    config: {
-      font_family: 'Teko',
-      font_size: 125,
-      text_case: 'upper',
-      text_color: '#FFFFFF',
-      active_color: '#EE5253',
-      keyword_color: '#FFDF00',
-      outline_width: 3.0,
-      outline_color: '#000000',
-      shadow_percent: 40,
-      position_y: 80,
-      animation: 'hormozi'
-    }
+    id: 'poetry',
+    name: 'Poetry',
+    animation: 'drift',
+    color: '#fff2df',
+    sample: 'Stay curious',
+    font: 'Montserrat',
+    keyword: 'Playfair Display',
+    scale: 1.48,
   },
   {
-    id: 'editorial_serif',
-    name: 'Editorial Serif',
-    cat: 'clean',
-    config: {
-      font_family: 'Playfair Display',
-      font_size: 95,
-      text_case: 'default',
-      text_color: '#FFFFFF',
-      active_color: '#F1C40F',
-      keyword_color: '#E67E22',
-      outline_width: 1.5,
-      outline_color: '#000000',
-      shadow_percent: 25,
-      position_y: 82,
-      animation: 'fade'
-    }
+    id: 'echo',
+    name: 'Echo',
+    animation: 'echo',
+    color: '#76f6ff',
+    sample: 'Feel the rhythm',
+    font: 'Inter',
+    keyword: 'Bebas Neue',
+    scale: 2.05,
   },
   {
-    id: 'classic_devanagari',
-    name: 'Classic Devanagari',
-    cat: 'indic',
-    config: {
-      font_family: 'Yatra One',
-      font_size: 100,
-      text_case: 'default',
-      text_color: '#FFFFFF',
-      active_color: '#1DD1A1',
-      keyword_color: '#F368E0',
-      outline_width: 2.5,
-      outline_color: '#222F3E',
-      shadow_percent: 30,
-      position_y: 80,
-      animation: 'slide_up'
-    }
+    id: 'headline',
+    name: 'Headline',
+    animation: 'slam',
+    color: '#ffcb39',
+    sample: 'No more excuses',
+    font: 'Montserrat',
+    keyword: 'Anton',
+    scale: 1.53,
   },
   {
-    id: 'sunset_pulse',
-    name: 'Sunset Pulse',
-    cat: 'creative',
-    config: {
-      font_family: 'Montserrat',
-      font_size: 100,
-      text_case: 'upper',
-      text_color: '#FFFFFF',
-      active_color: '#FF6B6B',
-      keyword_color: '#FFA502',
-      outline_width: 2.5,
-      outline_color: '#2F3542',
-      shadow_percent: 40,
-      position_y: 80,
-      animation: 'glow_pulse'
-    }
+    id: 'tape',
+    name: 'Tape',
+    animation: 'tape',
+    color: '#baff83',
+    sample: 'Ye hai secret',
+    font: 'Bebas Neue',
+    keyword: 'Montserrat',
+    scale: 1.04,
   },
   {
-    id: 'street_pop',
-    name: 'Street Pop',
-    cat: 'bold',
-    config: {
-      font_family: 'Khand',
-      font_size: 115,
-      text_case: 'upper',
-      text_color: '#FFFFFF',
-      active_color: '#00D2D3',
-      keyword_color: '#FF9FF3',
-      outline_width: 3.0,
-      outline_color: '#000000',
-      shadow_percent: 60,
-      position_y: 78,
-      animation: 'pop'
-    }
+    id: 'peace',
+    name: 'Peace',
+    poster: true,
+    font: 'Open Sauce Sans',
+    keyword: 'Peace Sans',
+    scale: 2.03,
+    animation: 'slam',
+    color: '#ffffff',
+    sample: 'choose peace',
   },
   {
-    id: 'kinetic_bounce',
-    name: 'Kinetic Bounce',
-    cat: 'creative',
-    config: {
-      font_family: 'Montserrat',
-      font_size: 110,
-      text_case: 'upper',
-      text_color: '#FFFFFF',
-      active_color: '#A8FF00',
-      keyword_color: '#FF8800',
-      outline_width: 3.0,
-      outline_color: '#0F1015',
-      shadow_percent: 50,
-      position_y: 80,
-      animation: 'bounce'
-    }
+    id: 'tempting',
+    name: 'Tempting',
+    poster: true,
+    font: 'Inter',
+    keyword: 'Tempting',
+    scale: 2.0,
+    animation: 'drift',
+    color: '#c9f0ff',
+    sample: 'Always tempting',
   },
   {
-    id: 'neon_flicker',
-    name: 'Neon Glow',
-    cat: 'bold',
-    config: {
-      font_family: 'Anton',
-      font_size: 112,
-      text_case: 'upper',
-      text_color: '#FFFFFF',
-      active_color: '#00F0FF',
-      keyword_color: '#B5179E',
-      outline_width: 3.2,
-      outline_color: '#10002B',
-      shadow_percent: 60,
-      position_y: 82,
-      animation: 'neon_glow'
-    }
+    id: 'berthold',
+    name: 'Berthold',
+    poster: true,
+    font: 'Recoleta',
+    keyword: 'Berthold',
+    scale: 1.62,
+    animation: 'slam',
+    color: '#ecf7ff',
+    sample: 'After hours',
   },
   {
-    id: 'hormozi_punch',
-    name: 'Hormozi Punch',
-    cat: 'bold',
-    config: {
-      font_family: 'Anton',
-      font_size: 120,
-      text_case: 'upper',
-      text_color: '#FFFFFF',
-      active_color: '#FFE600',
-      keyword_color: '#2ECC71',
-      outline_width: 3.8,
-      outline_color: '#000000',
-      shadow_percent: 55,
-      position_y: 80,
-      animation: 'hormozi'
-    }
+    id: 'sailors',
+    name: 'Sailors',
+    poster: true,
+    font: 'Proxima Nova Condensed',
+    keyword: 'Sailors',
+    scale: 2.16,
+    animation: 'drift',
+    color: '#fff4db',
+    sample: 'born explorers',
   },
   {
-    id: 'editorial_inter_times',
-    name: 'Editorial Slide (Inter + Times)',
-    cat: 'clean',
-    config: {
-      font_family: 'Inter + Times New Roman MT',
-      font_size: 105,
-      text_case: 'default',
-      text_color: '#FFFFFF',
-      active_color: '#D4FF3F',
-      keyword_color: '#FFDF00',
-      outline_width: 2.0,
-      outline_color: '#0A0A0E',
-      shadow_percent: 35,
-      position_y: 80,
-      animation: 'word_slide_in'
-    }
-  }
-];
+    id: 'cooper',
+    name: 'Cooper',
+    poster: true,
+    font: 'Avant Garde Gothic',
+    keyword: 'Cooper BT',
+    scale: 1.97,
+    animation: 'slam',
+    color: '#fff1bc',
+    sample: 'good energy',
+  },
+  {
+    id: 'citadel',
+    name: 'Citadel',
+    poster: true,
+    font: 'Citadel Script',
+    keyword: 'Helvetica Now',
+    scale: 0.96,
+    animation: 'drift',
+    color: '#ffffff',
+    sample: 'Stay curious',
+  },
+  {
+    id: 'impact',
+    name: 'Impact',
+    animation: 'pop',
+    color: '#ffe234',
+    sample: 'MAKE IT POP',
+    font: 'Anton',
+    upper: true,
+  },
+  {
+    id: 'marker',
+    name: 'Highlight',
+    animation: 'marker',
+    color: '#8850ff',
+    sample: 'Live the moment',
+    box: true,
+  },
+  {
+    id: 'cinema',
+    name: 'Cinematic',
+    animation: 'fade',
+    color: '#fff0cd',
+    sample: 'Into the wild',
+    font: 'Tinos',
+  },
+  {
+    id: 'neon',
+    name: 'Neon',
+    animation: 'glow_pulse',
+    color: '#54f5ff',
+    sample: 'FEEL THE BEAT',
+    upper: true,
+    font: 'Anton',
+  },
+  {
+    id: 'punch',
+    name: 'Punch',
+    animation: 'hormozi',
+    color: '#83ff42',
+    sample: 'NEVER GIVE UP',
+    font: 'Anton',
+    upper: true,
+  },
+  {
+    id: 'clean',
+    name: 'Minimal',
+    animation: 'word_slide_in',
+    color: '#ffffff',
+    sample: 'Keep it simple',
+  },
+  {
+    id: 'solo',
+    name: 'Spotlight',
+    animation: 'solo',
+    color: '#ff9142',
+    sample: 'FOCUS',
+    upper: true,
+    font: 'Anton',
+  },
+  { id: 'bounce', name: 'Bounce', animation: 'bounce', color: '#ff85c8', sample: 'On the move' },
+  { id: 'karaoke', name: 'Karaoke', animation: 'karaoke', color: '#ffe659', sample: 'Sing it loud' },
+  {
+    id: 'rise',
+    name: 'Rise',
+    animation: 'slide_up',
+    color: '#82eaff',
+    sample: 'LEVEL UP',
+    upper: true,
+    font: 'Anton',
+  },
+  {
+    id: 'zoom',
+    name: 'Zoom',
+    animation: 'zoom_in',
+    color: '#ff785a',
+    sample: 'GO FURTHER',
+    upper: true,
+    font: 'Anton',
+  },
+  { id: 'plain', name: 'Subtitles', animation: 'none', color: '#ffffff', sample: 'A new start' },
+]
 
-export class TemplatesPanel {
-  constructor() {
-    this.grid = document.getElementById('templatesGrid');
-    this.activeCat = 'all';
-    this.initEvents();
-  }
+function defaultSize(preset) {
+  if (preset.poster) return preset.id === 'citadel' ? 150 : 112
+  if (preset.id === 'studio') return 100
+  if (preset.keyword) return 95
+  if (preset.animation === 'solo') return 145
+  return preset.font ? 112 : 88
+}
 
-  initEvents() {
-    document.getElementById('templateCats').addEventListener('click', (e) => {
-      const chip = e.target.closest('.chip');
-      if (!chip) return;
-      document.querySelectorAll('#templateCats .chip').forEach(c => c.classList.remove('active'));
-      chip.classList.add('active');
-      this.activeCat = chip.dataset.cat;
-      this.render();
-    });
-
-    this.render();
-  }
-
-  render() {
-    this.grid.innerHTML = '';
-    const filtered = this.activeCat === 'all' 
-      ? TEMPLATE_LIBRARY 
-      : TEMPLATE_LIBRARY.filter(t => t.cat === this.activeCat);
-
-    filtered.forEach(item => {
-      const card = document.createElement('div');
-      card.className = 'template-card';
-      card.style.background = 'var(--bg-input)';
-      card.style.border = '1px solid var(--border-color)';
-      card.style.borderRadius = 'var(--radius-md)';
-      card.style.padding = '12px 10px';
-      card.style.cursor = 'pointer';
-      card.style.display = 'flex';
-      card.style.flexDirection = 'column';
-      card.style.alignItems = 'center';
-      card.style.gap = '8px';
-      card.style.transition = 'all var(--transition-fast)';
-
-      // Preview box
-      const preview = document.createElement('div');
-      preview.style.height = '64px';
-      preview.style.width = '100%';
-      preview.style.background = '#000';
-      preview.style.borderRadius = 'var(--radius-sm)';
-      preview.style.display = 'flex';
-      preview.style.alignItems = 'center';
-      preview.style.justifyContent = 'center';
-      preview.style.fontFamily = `"${item.config.font_family}", sans-serif`;
-      preview.style.fontSize = '14px';
-      preview.style.fontWeight = '700';
-      preview.style.color = item.config.active_color;
-      preview.textContent = 'SAMPLE LOOK';
-
-      // Title
-      const title = document.createElement('span');
-      title.style.fontSize = '12px';
-      title.style.fontWeight = '600';
-      title.textContent = item.name;
-
-      // Animation indicator pill
-      const animBadge = document.createElement('span');
-      animBadge.style.fontSize = '10px';
-      animBadge.style.color = 'var(--text-muted)';
-      animBadge.style.background = 'rgba(255, 255, 255, 0.05)';
-      animBadge.style.padding = '2px 6px';
-      animBadge.style.borderRadius = '10px';
-      const animLabels = {
-        pop: '✨ Pop',
-        bounce: '💫 Bounce',
-        hormozi: '⚡ Hormozi',
-        glow_pulse: '🌟 Glow Pulse',
-        neon_glow: '⚡ Neon Glow',
-        slide_up: '↑ Slide Up',
-        fade: '░ Fade'
-      };
-      animBadge.textContent = animLabels[item.config.animation] || item.config.animation;
-
-      card.appendChild(preview);
-      card.appendChild(title);
-      card.appendChild(animBadge);
-
-      card.addEventListener('click', () => {
-        store.updateStyle({
-          ...item.config,
-          template_id: item.id
-        });
-        showToast(`Applied preset: ${item.name} (${animBadge.textContent})`, 'info');
-      });
-
-      this.grid.appendChild(card);
-    });
+export function styleFor(preset) {
+  const studio = preset.id === 'studio'
+  return {
+    template_id: preset.id,
+    ...(preset.poster ? { poster: true } : {}),
+    ...(preset.keyword
+      ? {
+          keyword_font: preset.keyword,
+          keyword_scale: preset.scale,
+          skip_words:
+            'a an the of in is are for to by on with you we i my your it and or at but this that was be have do so can ki ka ke mein me se hai hain tha thi hoon ho ko toh bhi hi par aur ye woh hum tum aap ab kya yeh nahi rahe raha rahi' +
+            (studio ? ' about from into just most what their them its us our out' : ''),
+        }
+      : {}),
+    animation: preset.animation,
+    font_family: preset.font || 'Inter',
+    active_color: preset.color,
+    text_color: '#ffffff',
+    // Keep stored emphasis invisible when switching to a single-font preset.
+    keyword_color: '#ffffff',
+    text_case: preset.upper ? 'upper' : 'default',
+    font_size: defaultSize(preset),
+    position_y: studio ? 54 : 74,
+    outline_width: preset.upper ? 1.4 : 0,
+    shadow_percent: 30,
+    box_enabled: preset.animation === 'none',
+    disable_highlight: preset.animation === 'none',
+    italic: preset.id === 'cinema',
+    glow_percent: studio ? 94 : preset.id === 'neon' ? 100 : 0,
   }
 }

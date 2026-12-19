@@ -94,6 +94,7 @@ def test_stage_2_phrase_validation():
 
 def test_stage_3_small_model_availability_and_inference():
     """Verify that small model (0.5B, <500MB RAM) loads and runs sentence understanding."""
+    pytest.importorskip("transformers", reason="Optional validator requires requirements-validator.txt")
     tokenizer, model = get_small_validator_model()
     assert tokenizer is not None, "Small 0.5B tokenizer must be available"
     assert model is not None, "Small 0.5B model must be available"

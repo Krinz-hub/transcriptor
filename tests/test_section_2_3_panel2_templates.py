@@ -33,7 +33,7 @@ def test_section_2_3_panel2_all_templates_unlocked():
     assert "exportUpsell" not in html
 
 
-def test_section_2_3_panel2_twelve_kinetic_templates_present():
+def test_section_2_3_panel2_paired_and_classic_templates_present():
     import os
     import re
     js_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "static", "js", "panels", "templates.js"))
@@ -42,14 +42,16 @@ def test_section_2_3_panel2_twelve_kinetic_templates_present():
 
     # Extract template IDs
     template_ids = re.findall(r"id:\s*'([a-zA-Z0-9_]+)'", content)
-    assert len(template_ids) == 12, f"Expected exactly 12 templates, found {len(template_ids)}: {template_ids}"
+    assert len(template_ids) == 25, f"Expected 25 templates, found {len(template_ids)}: {template_ids}"
+
+    assert "shine" not in template_ids and "Catch the light" not in content
 
     # Verify unique IDs
-    assert len(set(template_ids)) == 12
+    assert len(set(template_ids)) == 25
 
     # Verify kinetic animations are configured across presets
     animations = re.findall(r"animation:\s*'([a-zA-Z0-9_]+)'", content)
-    assert len(animations) == 12, "Each template must define a kinetic animation preset"
-    for anim in ["pop", "bounce", "glow_pulse", "slide_up", "hormozi"]:
+    assert len(animations) == 25, "Each template must define a kinetic animation preset"
+    for anim in ["pop", "bounce", "glow_pulse", "slide_up", "hormozi", "ink", "echo", "slam", "drift", "lift", "tape", "studio_glow"]:
         assert anim in animations, f"Expected animation '{anim}' in templates library"
 

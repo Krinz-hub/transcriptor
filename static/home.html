@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Capbox — Animated captions for English and Hinglish videos</title>
+    <meta
+      name="description"
+      content="Turn English and Hinglish speech into word-by-word captions. Edit timing, add sound effects, and export videos, audio and subtitles with Capbox."
+    />
+    <link rel="icon" href="/media/capbox.svg" />
+    <link rel="stylesheet" href="/css/home.css" />
+    <!--publisher-->
+    <script defer src="/js/home.js"></script>
+  </head>
+  <body>
+    <header class="wrap">
+      <a class="logo" href="/"><img alt="" src="/media/capbox.svg" width="40" height="40" />Capbox</a>
+      <nav><a href="#how">How it works</a><a href="#styles">Styles</a><a href="#faq">FAQ</a></nav>
+      <a class="button dark small" href="/studio">Open studio <span>↗</span></a>
+    </header>
+    <main>
+      <section class="wrap hero">
+        <div class="copy">
+          <div class="eyebrow"><i></i> English + Hinglish</div>
+          <h1>
+            Captions that<br /><em
+              >move<svg viewBox="0 0 190 22" preserveAspectRatio="none">
+                <path d="M4 17Q75 -1 184 7M22 19Q81 6 151 10" /></svg
+            ></em>
+            with you.
+          </h1>
+          <p>
+            Turn speech into animated captions. Choose a style, sync sound effects to your words, and
+            export a ready-to-share clip.
+          </p>
+          <div class="actions">
+            <a class="button hot" href="/studio">Create captions <span>→</span></a>
+            <a class="sample" href="/studio?sample=1"><i>▶</i> Try a sample</a>
+          </div>
+          <div class="fine">No sign-up required <b>•</b> No watermark</div>
+        </div>
+        <div class="fan" aria-label="Animated caption preview">
+          <div class="poster left">
+            <strong>Go<br />further</strong>
+          </div>
+          <div class="poster right">
+            <strong>Keep<br />going</strong>
+          </div>
+          <div class="poster main">
+            <div class="caption" aria-hidden="true">
+              <span>Find</span> <span>your</span><strong>rhythm</strong>
+            </div>
+            <div class="transport">
+              <button id="pause" aria-label="Pause animation">Ⅱ</button>
+              <div class="bar"><div></div></div>
+            </div>
+          </div>
+          <svg class="rays" viewBox="0 0 84 76"><path d="M5 35L32 53M40 8L49 38M74 5L68 35" /></svg>
+          <svg class="star" viewBox="0 0 76 82">
+            <path d="M36 4Q37 36 71 41Q38 42 34 78Q33 46 4 42Q35 38 36 4Z" />
+          </svg>
+        </div>
+      </section>
+      <section id="styles">
+        <div class="wrap">
+          <div class="heading">
+            <h2>Give your words a voice<span>.</span></h2>
+            <a href="/studio">All 25 styles ↗</a>
+          </div>
+          <p>Play a sound to hear how it pairs with a caption style.</p>
+          <div class="looks">
+            <article>
+              <div class="look glow">Studio <strong>Glow</strong></div>
+              <button data-sound="bell_chime_01">▶ &nbsp; Crystal chime</button>
+            </article>
+            <article>
+              <div class="look highlight">Make it <strong>pop</strong></div>
+              <button data-sound="ui_pop_01">▶ &nbsp; Bubble pop</button>
+            </article>
+            <article>
+              <div class="look story">The real <em>story</em></div>
+              <button data-sound="trans_swoosh_01">▶ &nbsp; Fast swoosh</button>
+            </article>
+            <article>
+              <div class="look hit">FEEL THE <strong>BEAT</strong></div>
+              <button data-sound="impact_thud_01">▶ &nbsp; Solid thud</button>
+            </article>
+          </div>
+        </div>
+      </section>
+      <section class="wrap" id="how">
+        <h2>From speech to screen<span>.</span></h2>
+        <div class="steps">
+          <article>
+            <b>01</b>
+            <h3>Add a recording</h3>
+            <p>
+              Upload video or audio. Auto-detect listens to the opening minute. If your clip switches
+              from English to Hindi later, choose Hinglish upfront.
+            </p>
+          </article>
+          <article>
+            <b>02</b>
+            <h3>Set the rhythm</h3>
+            <p>
+              Check names and spellings. Click a timestamp to listen again. Try three words per caption
+              and mark the key word using the gear beside a line.
+            </p>
+          </article>
+          <article>
+            <b>03</b>
+            <h3>Take it with you</h3>
+            <p>
+              Choose MP4 to keep captions on the video, MOV for a transparent overlay, or SRT and VTT for
+              a subtitle track your viewers can switch on.
+            </p>
+          </article>
+        </div>
+      </section>
+      <!--ad-slot-->
+      <section class="wrap questions" id="faq">
+        <h2>Questions<span>?</span></h2>
+        <div>
+          <details>
+            <summary>How does Hinglish captioning work?</summary>
+            <p>
+              Capbox writes the Hindi parts in Roman letters and keeps English terms in the same line.
+              For example, “aaj hum video editing seekhenge”. Check spellings and word boundaries before
+              sharing.
+            </p>
+          </details>
+          <details>
+            <summary>Can I work with just audio?</summary>
+            <p>
+              Yes. Use a voice note, podcast or interview. Download a text transcript, timed subtitles,
+              transparent caption overlay or an M4A audio mix. MP4 needs a video source.
+            </p>
+          </details>
+          <details>
+            <summary>Can I add sounds without covering the speaker?</summary>
+            <p>
+              Start with a soft tap on emphasized words at 10–20% volume. For a long interview, choose
+              manually marked words and save the effects for changes of topic. Sound is off by default.
+            </p>
+          </details>
+          <details>
+            <summary>Where are my files stored?</summary>
+            <p>
+              <!--storage-->
+              See the <a href="/privacy">privacy notice</a> for details.
+            </p>
+          </details>
+        </div>
+      </section>
+    </main>
+    <footer class="wrap">
+      <a class="logo" href="/"><img src="/media/capbox.svg" width="30" height="30" alt="" />Capbox</a
+      ><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/studio">Studio ↗</a>
+    </footer>
+  </body>
+</html>

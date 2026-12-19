@@ -14,13 +14,13 @@ fi
 
 if [ ! -d ".venv" ]; then
   echo "Creating virtual environment in .venv..."
-  python3 -m venv .venv
+  "${PYTHON:-$(command -v python3.12 || command -v python3)}" -m venv .venv
 fi
 
 echo "Installing Python dependencies..."
 .venv/bin/python -m pip install --upgrade pip
 .venv/bin/pip install -r requirements.txt
 
-mkdir -p data/uploads data/projects data/exports data/fonts
+mkdir -p data/media_uploads data/projects data/exports data/custom_fonts
 
 echo "Setup complete. Run ./start.sh to start the server."

@@ -14,7 +14,7 @@ import copy
 from typing import Dict, List, Any, Optional
 
 DATA_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "data"))
-PROJECTS_DIR = os.path.join(DATA_DIR, "projects")
+PROJECTS_DIR = os.path.join(os.getenv("CAPBOX_DATA", DATA_DIR), "projects")
 FONTS_DIR = os.path.join(DATA_DIR, "custom_fonts")
 STYLES_FILE = os.path.join(DATA_DIR, "custom_styles.json")
 GLOBAL_DICT_FILE = os.path.join(DATA_DIR, "global_dictionary.json")
@@ -24,11 +24,12 @@ os.makedirs(FONTS_DIR, exist_ok=True)
 
 
 class ProjectStore:
-    def __init__(self, projects_dir: str = PROJECTS_DIR):
+    def __init__(self, projects_dir: str = PROJECTS_DIR, *, create: bool = True):
         self.projects_dir = projects_dir
         self._lock = threading.RLock()
         self._cache: Dict[str, Dict[str, Any]] = {}
-        os.makedirs(self.projects_dir, exist_ok=True)
+        if create:
+            os.makedirs(self.projects_dir, exist_ok=True)
 
     def _get_path(self, project_id: str) -> str:
         # Sanitize project_id
@@ -66,44 +67,20 @@ class ProjectStore:
             "sfx_track": [],
             "image_overlays": [],
             "style": {
-                "template_id": "editorial_inter_times",
-                "font_family": "Inter + Times New Roman MT",
-                "keyword_font": "Times New Roman MT",
-                "font_size": 105,
-                "text_case": "default",
-                "text_align": "centre",
-                "capitalize_keywords": True,
-                "strip_punctuation": False,
+                "template_id": "impact",
+                "animation": "pop",
+                "font_family": "Anton",
+                "font_size": 112,
+                "text_case": "upper",
                 "text_color": "#FFFFFF",
-                "active_color": "#D4FF3F",
-                "keyword_color": "#FFDF00",
-                "gradient_enabled": False,
-                "grad_a": "#FF5E3A",
-                "grad_b": "#FF2A68",
-                "gradient_target": "keywords",
-                "glow_percent": 0,
+                "active_color": "#ffe234",
+                "position_y": 74,
+                "outline_width": 1.4,
                 "shadow_percent": 30,
-                "outline_width": 2.0,
-                "outline_color": "#000000",
-                "box_enabled": False,
-                "box_color": "#000000B3",
-                "letter_spacing": 0,
-                "word_spacing": 100,
-                "line_height": 110,
-                "animation": "word_slide_in",
-                "entrance_anim": "word_slide_in",
-                "exit_anim": "fade",
-                "anim_speed": 100,
-                "position_y": 80,
-                "position_x": 50,
-                "hook_text": "",
-                "hook_style": "lime",
-                "hook_duration": 3.0,
-                "progress_bar": False,
-                "progress_color": "#D4FF3F"
+                "glow_percent": 0,
             },
             "settings": {
-                "model_name": "mobiuslabsgmbh/faster-whisper-large-v3-turbo",
+                "model_name": "small",
                 "words_per_line": 4,
                 "max_chars": 0,
                 "no_fillers": False,
@@ -225,6 +202,8 @@ class ProjectStore:
             p["dictionary"][find_term.lower().strip()] = replace_term.strip()
             self.save_project(project_id, p)
 
+        if os.getenv("CAPBOX_HOSTED")=="1":
+            return p["dictionary"] if p else {}
         # Also persist to global dictionary
         g_dict = {}
         if os.path.exists(GLOBAL_DICT_FILE):

@@ -1,0 +1,99 @@
+<!doctype html><meta charset="utf-8" /><title>Caption sync verification</title>
+<link rel="stylesheet" href="/css/studio.css" />
+<pre>Running frame tests</pre>
+<script type="module">
+  import { loadPair } from '/js/pairs.js'
+  import { paint } from '/js/canvas.js'
+  import { presets, styleFor } from '/js/panels/templates.js'
+  import { render } from '/js/device-export.js'
+  import { alignWords, energy } from '/js/timing.js'
+  const log = (x) => (document.querySelector('pre').textContent += '\n' + x)
+  try {
+    const file = await fetch('/pulse.mp4').then((r) => r.blob())
+    const decode = async (f) =>
+      (await new OfflineAudioContext(1, 1, 16000).decodeAudioData(await f.arrayBuffer())).getChannelData(
+        0,
+      )
+    const original = await decode(file)
+    const words = alignWords(
+      [
+        { text: 'Speak', start: 0, end: 0.85 },
+        { text: 'now', start: 0.85, end: 1.2 },
+      ],
+      energy(original),
+      2,
+    )
+    const b = { start: words[0].start, end: 1.2, words }
+    const canvas = document.createElement('canvas')
+    canvas.width = 360
+    canvas.height = 640
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })
+    const visible = () => ctx.getImageData(0, 0, 360, 640).data.some((x, i) => i % 4 !== 3 && x > 60)
+    let passed = 0
+    for (const preset of presets) {
+      const style = styleFor(preset)
+      if (style.keyword_scale) await loadPair(style)
+      paint(canvas, b, style, b.start - 0.001)
+      const early = visible()
+      paint(canvas, b, style, b.start + 0.033)
+      if (!early && visible()) passed++
+      else log('Check ' + preset.id)
+    }
+    log(passed + ' presets appear on cue')
+    const p = {
+      aspect_ratio: '9:16',
+      caption_blocks: [b],
+      style: styleFor(presets[0]),
+      sfx_track: {
+        enabled: false,
+        id: 'ui_pop_01',
+        volume: 100,
+        events: [{ id: 'ui_pop_01', time: 0.1, gain: 1 }],
+      },
+    }
+    const run = (fmt) => render(p, file, { fmt, resolution: 720 }, () => {})
+    const quiet = await decode(await run('wav'))
+    p.sfx_track.enabled = true
+    const loud = await decode(await run('wav'))
+    const peak = (s) => Math.max(...s.slice(1000, 7000).map(Math.abs))
+    log('WAV before speech, effects off ' + peak(quiet).toFixed(5) + ' on ' + peak(loud).toFixed(5))
+    p.sfx_track.enabled = false
+    const mp4 = await run('mp4')
+    const sound = await decode(mp4)
+    log('First audible sample ' + (sound.findIndex((v) => Math.abs(v) > 0.025) / 16000).toFixed(3))
+    const v = document.createElement('video')
+    await new Promise((ok, bad) => {
+      v.onloadeddata = ok
+      v.onerror = bad
+      v.src = URL.createObjectURL(mp4)
+    })
+    for (let i = 0; i <= 18; i++) {
+      await new Promise((ok) => {
+        v.onseeked = ok
+        v.currentTime = (i + 0.1) / 30
+      })
+      ctx.drawImage(v, 0, 0, 360, 640)
+      if (visible()) {
+        log('First caption frame ' + i + ' at ' + (i / 30).toFixed(3))
+        break
+      }
+    }
+    const M = await import('/vendor/mediabunny.min.mjs')
+    for (const fmt of ['mp4', 'webm']) {
+      p.sfx_track.enabled = true
+      const blob = await render(p, file, { fmt, resolution: 720, include_audio: false }, () => {})
+      const input = new M.Input({ formats: M.ALL_FORMATS, source: new M.BlobSource(blob) })
+      log(
+        fmt +
+          ' silent export tracks: video ' +
+          (await input.getVideoTracks()).length +
+          ' audio ' +
+          (await input.getAudioTracks()).length,
+      )
+      input.dispose()
+    }
+    log('Done')
+  } catch (e) {
+    log(e.message + ' ' + e.stack?.slice(0, 150))
+  }
+</script>

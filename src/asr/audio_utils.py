@@ -38,7 +38,10 @@ def get_media_metadata(file_path: str) -> Dict[str, Any]:
     """
     cmd = [
         "ffprobe", "-v", "error",
-        "-show_entries", "format=duration,size,bit_rate:stream=codec_type,codec_name,width,height,r_frame_rate",
+        *(['-protocol_whitelist', 'file,pipe', '-format_whitelist',
+           'mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,avi,wav,mp3,aac,ogg,flac,aiff,caf,asf,amr']
+          if os.getenv("CAPBOX_HOSTED")=="1" else []),
+        "-show_entries", "format=duration,size,bit_rate:stream=codec_type,codec_name,width,height,r_frame_rate,pix_fmt:stream_disposition=attached_pic:stream_side_data=rotation",
         "-of", "json",
         file_path
     ]
@@ -49,14 +52,20 @@ def get_media_metadata(file_path: str) -> Dict[str, Any]:
         data = json.loads(res.stdout.decode('utf-8'))
         fmt = data.get("format", {})
         duration = float(fmt.get("duration", 0.0))
+        streams = [st for st in data.get("streams", []) if not st.get("disposition", {}).get("attached_pic")]
+        codecs = {st["codec_type"]: st.get("codec_name") for st in streams}
         width = 1920
         height = 1080
-        for st in data.get("streams", []):
+        for st in streams:
             if st.get("codec_type") == "video":
                 width = int(st.get("width", 1920))
                 height = int(st.get("height", 1080))
+                if any(int(side.get("rotation", 0)) % 180 for side in st.get("side_data_list", [])):
+                    width, height = height, width
+                codecs["pix_fmt"] = st.get("pix_fmt")
                 break
         return {
+            "codecs": codecs,
             "duration": duration,
             "width": width,
             "height": height,
@@ -117,7 +126,7 @@ def extract_waveform_envelope(wav_path: str, points: int = 400) -> List[float]:
         return [0.1] * points
 
 
-def compute_loudness_curve(wav_path: str, hop_sec: float = 0.010, win_sec: float = 0.025):
+def compute_loudness_curve(wav_path: str, hop_sec: float = 0.010, win_sec: float = 0.025, *, samples=None):
     """
     Computes frame-level smoothed perceptual loudness envelope from a 16kHz mono WAV file.
     Uses Stevens' Power Law (loudness = RMS^0.65) to map physical energy to perceptual acoustic flow.
@@ -128,18 +137,15 @@ def compute_loudness_curve(wav_path: str, hop_sec: float = 0.010, win_sec: float
     import wave
     import numpy as np
 
-    if not os.path.exists(wav_path):
-        return None
-
     try:
-        with wave.open(wav_path, 'rb') as wf:
-            sr = wf.getframerate()
-            n_frames = wf.getnframes()
-            if n_frames == 0:
-                return None
-            raw = wf.readframes(n_frames)
-
-        audio = np.frombuffer(raw, dtype=np.int16).astype(np.float32) / 32768.0
+        if samples is None:
+            with wave.open(wav_path, 'rb') as wf:
+                sr = wf.getframerate()
+                raw = wf.readframes(wf.getnframes())
+            audio = np.frombuffer(raw, dtype=np.int16).astype(np.float32) / 32768.0
+        else:
+            # The transcriber has already decoded the mono 16 kHz signal.
+            sr, audio = 16000, samples
         win = int(win_sec * sr)
         hop = int(hop_sec * sr)
         if len(audio) < win:
@@ -151,7 +157,7 @@ def compute_loudness_curve(wav_path: str, hop_sec: float = 0.010, win_sec: float
             shape=(n_hops, win),
             strides=(audio.strides[0] * hop, audio.strides[0])
         )
-        rms = np.sqrt(np.mean(frames ** 2, axis=1))
+        rms = np.sqrt(np.einsum("ij,ij->i", frames, frames) / win)
 
         # Smooth with moving average kernel (~60ms) to integrate phone energy
         k_size = max(3, int(0.060 / hop_sec))

@@ -1,680 +1,831 @@
-/**
- * Studio Application Entry Point & Router.
- * Spec Reference: Section 1.3 (Route Map) & Section 9.4 (Shortcuts).
- * Manages hash routing (#project_id), keyboard events, and view lifecycle.
- */
+import { spellingKey, readSpellings, correctBlocks, needsReview } from './spelling.js'
+import { blockIndex, editWords, retimeWords } from './timing.js'
+import { presetTile, loadPair, focusIndex } from './pairs.js'
+import { icon } from './icons.js'
+import { presets, styleFor } from './panels/templates.js'
+import { soundPanel } from './sounds.js'
+import { paint } from './canvas.js'
 
-import { store } from './store.js';
-import { StudioCanvas } from './canvas.js';
-import { StudioTimeline } from './timeline.js';
-import { CaptionsPanel, showToast } from './panels/captions.js';
-import { TemplatesPanel } from './panels/templates.js';
-import { CustomisePanel } from './panels/customise.js';
-import { SoundsPanel } from './panels/sounds.js';
-import { SettingsPanel } from './panels/settings.js';
-import { ExportController } from './export.js';
+const $ = (id) => document.getElementById(id)
+const video = document.querySelector('video')
+const canvas = document.querySelector('#frame canvas')
+const clock = (seconds) =>
+  [Math.floor(seconds / 60), Math.floor(seconds % 60)].map((n) => String(n).padStart(2, '0')).join(':')
+const uid = () => Array.from(crypto.getRandomValues(new Uint32Array(4)), (x) => x.toString(16)).join('-')
+const api = '/api/projects'
+const modal = $('modal')
+const sounds = soundPanel(video, () => project, changed, warn)
+const initialStyle = new URLSearchParams(location.search).get('style')
+let project,
+  selected = presets.find((p) => p.id === initialStyle) || presets[0],
+  toastTimer,
+  busy = false
+const device = document.body.dataset.mode === 'device'
+const hosted = document.body.dataset.mode === 'hosted'
+const modelKey = device ? 'device-model' : 'model'
+let model = localStorage.getItem(modelKey) || (device ? 'smart' : 'small')
+let controller
+if (hosted && !['tiny', 'small'].includes(model)) model = 'small'
 
-class StudioApp {
-  constructor() {
-    this.homeView = document.getElementById('homeView');
-    this.editorView = document.getElementById('editorView');
-    this.projectListEl = document.getElementById('projectList');
-    this.projectsEmptyEl = document.getElementById('projectsEmpty');
+document.querySelectorAll('[data-icon]').forEach((el) => (el.innerHTML = icon(el.dataset.icon)))
+const wave = $('wave')
+wave.innerHTML = Array.from({ length: 167 }, (_, i) => {
+  const x = i * 6 + 2,
+    d = Math.abs(x - 500)
+  const amplitude = 5 + 52 * Math.exp(-(((d - 139) / 75) ** 2)) + 31 * Math.exp(-(((d - 265) / 53) ** 2))
+  const h = 1.5 + amplitude * (0.1 + 0.9 * Math.sin(i * 13.76 + Math.sin(i * 3.6)) ** 2)
+  return `<path d="M${x} ${75 - h}v${2 * h}" stroke="#ff663d" stroke-opacity="${0.2 + (0.64 * h) / 60}" stroke-width="3" stroke-linecap="round"/>`
+}).join('')
 
-    // Ensure upload modal is completely hidden on boot
-    const uploadModal = document.getElementById('uploadProgressModal');
-    if (uploadModal) {
-      uploadModal.style.display = 'none';
-      uploadModal.classList.remove('active');
-    }
-
-    // Instantiate subsystem controllers
-    this.canvas = new StudioCanvas();
-    this.timeline = new StudioTimeline();
-    this.captionsPanel = new CaptionsPanel();
-    this.templatesPanel = new TemplatesPanel();
-    this.customisePanel = new CustomisePanel();
-    this.soundsPanel = new SoundsPanel();
-    this.settingsPanel = new SettingsPanel();
-    this.exporter = new ExportController();
-
-    // Global references for 60fps coordination
-    window.studioCanvas = this.canvas;
-    window.studioTimeline = this.timeline;
-
-    this.initRouting();
-    this.initHubEvents();
-    this.initEditorEvents();
-    this.initKeyboardShortcuts();
-    this.initResizers();
-  }
-
-  initRouting() {
-    this.loadProjectList();
-
-    const handleHash = async () => {
-      const hash = window.location.hash.replace('#', '');
-      if (hash) {
-        try {
-          await store.loadProject(hash);
-          this.showView('editor');
-        } catch (err) {
-          console.error('Failed to load project from hash:', err);
-          showToast('Project not found, returning to hub', 'error');
-          window.location.hash = '';
-          this.showView('home');
-          this.loadProjectList();
-        }
-      } else {
-        this.showView('home');
-        this.loadProjectList();
+function tiles(container, items) {
+  container.replaceChildren()
+  items.forEach((p, index) => {
+    const button = document.createElement('button')
+    button.className = 'tile'
+    button.dataset.id = p.id
+    button.setAttribute('aria-label', p.name)
+    const n = index % 6
+    button.style.setProperty('--pos', [2.8, 50, 97.2][n % 3] + '% ' + (n < 3 ? 0.5 : 99.5) + '%')
+    button.style.setProperty('--color', p.color)
+    button.innerHTML = `<span class="photo"><i>${icon('check')}</i><span class="example"></span></span>${p.name}`
+    if (p.keyword) button.title = pairName(p.font, p.keyword)
+    presetTile(button, p, styleFor(p), paint)
+    button.onclick = () => {
+      if (container === $('gallery')) selected = p
+      else {
+        const next = styleFor(p)
+        const oldDefault = project.style.template_id === 'studio' ? 54 : 74
+        if (project.style.position_y !== oldDefault) next.position_y = project.style.position_y
+        project.style = next
+        syncStyle()
+        changed()
       }
-    };
+      mark(container, p.id)
+    }
+    container.append(button)
+  })
+  mark(container, container === $('gallery') ? selected.id : project.style.template_id)
+}
+function mark(container, id) {
+  for (const b of container.children) b.setAttribute('aria-pressed', b.dataset.id === id)
+}
+function pairName(body, keyword) {
+  if (body === 'Inter Tight Medium') return 'Inter Tight · Medium + ExtraBold'
+  return body + ' + ' + (['Tinos', 'Times New Roman MT'].includes(keyword) ? 'Tinos Italic' : keyword)
+}
 
-    window.addEventListener('hashchange', handleHash);
-    handleHash();
-  }
-
-  showView(viewName) {
-    if (viewName === 'editor') {
-      this.homeView.classList.remove('active');
-      this.editorView.classList.add('active');
-      setTimeout(() => {
-        if (this.canvas) {
-          this.canvas.updateContainerDimensions();
-          this.canvas.render();
-        }
-        if (this.timeline) {
-          this.timeline.renderTimeline();
-        }
-      }, 50);
-    } else {
-      this.editorView.classList.remove('active');
-      this.homeView.classList.add('active');
+function collections(control, container, initial) {
+  const groups = ['Font pairs', 'Posters', 'Essentials', 'Effects']
+  const categories = [
+    presets.filter((p) => p.keyword && !p.poster),
+    presets.filter((p) => p.poster),
+    presets.filter((p) => !p.keyword).slice(0, 6),
+    presets.filter((p) => !p.keyword).slice(6),
+  ]
+  control.replaceChildren()
+  function display(page) {
+    tiles(container, categories[page])
+    for (const [index, button] of Array.from(control.children).entries()) {
+      button.setAttribute('aria-pressed', page === index)
     }
   }
+  groups.forEach((label, index) => {
+    const button = document.createElement('button')
+    button.textContent = label
+    button.onclick = () => display(index)
+    control.append(button)
+  })
+  display(
+    Math.max(
+      0,
+      categories.findIndex((group) => group.some((p) => p.id === initial)),
+    ),
+  )
+}
+function gallery() {
+  if (!$('gallery').childElementCount) collections($('collections'), $('gallery'), selected.id)
+}
 
-  initHubEvents() {
-    const dropzone = document.getElementById('drop');
-    const fileInput = document.getElementById('fileInput');
-
-    dropzone.addEventListener('click', () => fileInput.click());
-    document.getElementById('btnNewProjectTop').addEventListener('click', () => fileInput.click());
-
-    dropzone.addEventListener('dragover', (e) => {
-      e.preventDefault();
-      dropzone.classList.add('dragover');
-    });
-
-    dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
-
-    dropzone.addEventListener('drop', (e) => {
-      e.preventDefault();
-      dropzone.classList.remove('dragover');
-      if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-        this.handleFileUpload(e.dataTransfer.files[0]);
-      }
-    });
-
-    fileInput.addEventListener('change', (e) => {
-      if (e.target.files && e.target.files[0]) {
-        this.handleFileUpload(e.target.files[0]);
-      }
-    });
-
-    // Sample CTA button
-    document.getElementById('btnSampleTop').addEventListener('click', async () => {
-      showToast('Loading pre-transcribed sample clip...', 'info');
+function warn(error) {
+  clearTimeout(toastTimer)
+  $('toast').textContent = String(error.message || error).slice(0, 260)
+  $('toast').hidden = false
+  toastTimer = setTimeout(() => ($('toast').hidden = true), 6000)
+}
+function dialog(title, html) {
+  $('title').textContent = title
+  $('content').innerHTML = html
+  $('close').hidden = busy
+  if (!modal.open) modal.showModal()
+}
+$('close').onclick = () => modal.close()
+modal.oncancel = (e) => {
+  if (busy) e.preventDefault()
+}
+async function request(url, options = {}, binary = false) {
+  if (device)
+    return (await import('./device.js')).deviceRequest(url, { ...options, signal: controller?.signal })
+  const response = await fetch(url, options)
+  if (!response.ok) throw new Error((await response.json().catch(() => ({}))).detail || 'Request failed')
+  return binary ? response : response.json()
+}
+const json = (data, method = 'POST') => ({
+  method,
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(data),
+})
+async function run(title, task) {
+  if (busy) return
+  busy = true
+  video.pause()
+  const id = uid()
+  dialog(title, '<progress max="100"></progress><p>Preparing…</p>')
+  const progress = $('content').querySelector('progress')
+  const detail = $('content').querySelector('p')
+  if (device && ['Generating captions', 'Regenerating captions'].includes(title)) {
+    controller = new AbortController()
+    const cancel = document.createElement('button')
+    cancel.textContent = 'Cancel transcription'
+    cancel.onclick = () => controller.abort()
+    $('content').append(cancel)
+  }
+  const timer = setInterval(
+    async () => {
       try {
-        const res = await fetch('/api/projects/sample', { method: 'POST' });
-        if (!res.ok) {
-          const raw = await res.text();
-          let msg = `Error (${res.status})`;
-          try { msg = JSON.parse(raw).detail || msg; } catch { msg = raw || msg; }
-          throw new Error(msg);
-        }
-        const proj = await res.json();
-        window.location.hash = proj.id;
-        await store.loadProject(proj.id);
-        this.showView('editor');
-      } catch (err) {
-        showToast('Failed to load sample clip: ' + err.message, 'error');
+        const state = await request('/api/jobs/' + id)
+        if (state.percent != null) progress.value = state.percent
+        if (state.detail) detail.textContent = state.detail
+      } catch {
+        /* A missed progress update should not cancel the job. */
       }
-    });
+    },
+    device ? 100 : 650,
+  )
+  try {
+    await task(id)
+  } catch (e) {
+    if (e.name !== 'AbortError') warn(e)
+  } finally {
+    controller = null
+    clearInterval(timer)
+    busy = false
+    modal.close()
   }
-
-  async handleFileUpload(file) {
-    const modal = document.getElementById('uploadProgressModal');
-    const statusTitle = document.getElementById('uploadStatusTitle');
-    const statusDesc = document.getElementById('uploadStatusDesc');
-    const progressFill = document.getElementById('uploadProgressFill');
-    const stepsEl = document.getElementById('uploadStatusSteps');
-
-    const mapStepBucket = (key) => {
-      if (key === 'uploading' || key === 'saving' || key === 'metadata') return 'uploading';
-      if (key === 'proxy') return 'proxy';
-      if (key === 'audio') return 'audio';
-      if (key === 'asr') return 'asr';
-      return 'validate';
-    };
-
-    const setModalProgress = (stepKey, title, desc, pct) => {
-      if (statusTitle && title) statusTitle.textContent = title;
-      if (statusDesc && desc) statusDesc.textContent = desc;
-      if (progressFill && typeof pct === 'number' && !Number.isNaN(pct)) {
-        progressFill.style.width = `${Math.max(0, Math.min(100, pct))}%`;
-      }
-      if (stepsEl) {
-        const bucketOrder = ['uploading', 'proxy', 'audio', 'asr', 'validate'];
-        const activeBucket = stepKey === 'done' ? 'done' : mapStepBucket(stepKey || 'uploading');
-        const activeIdx = activeBucket === 'done' ? bucketOrder.length : bucketOrder.indexOf(activeBucket);
-        stepsEl.querySelectorAll('[data-step]').forEach((row) => {
-          const idx = bucketOrder.indexOf(row.dataset.step);
-          const baseLabel = row.dataset.baseLabel || row.textContent.replace(/^[✓▶○]\s*/, '');
-          row.dataset.baseLabel = baseLabel;
-          if (idx < activeIdx) {
-            row.textContent = `✓ ${baseLabel}`;
-            row.style.color = '#86efac';
-            row.style.fontWeight = '600';
-          } else if (idx === activeIdx) {
-            row.textContent = `▶ ${baseLabel}`;
-            row.style.color = 'var(--accent, #D4FF3F)';
-            row.style.fontWeight = '700';
-          } else {
-            row.textContent = `○ ${baseLabel}`;
-            row.style.color = 'var(--text-muted)';
-            row.style.fontWeight = '400';
-          }
-        });
-      }
-    };
-
-    const jobId = (window.crypto && crypto.randomUUID)
-      ? crypto.randomUUID()
-      : `job_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-
-    if (modal) {
-      modal.style.display = 'flex';
-      modal.classList.add('active');
-      const sizeMb = (file.size / (1024 * 1024)).toFixed(1);
-      setModalProgress('uploading', 'Uploading Media...', `Sending "${file.name}" (${sizeMb} MB) to local server...`, 2);
-    }
-
-    const hubSelect = document.getElementById('hubModelSelect');
-    const asrSelect = document.getElementById('asrModelSelect');
-    const chosenModel = (hubSelect && hubSelect.value) || (asrSelect && asrSelect.value) || 'mobiuslabsgmbh/faster-whisper-large-v3-turbo';
-
-    const hubLang = document.getElementById('hubLangSelect');
-    const chosenLang = (hubLang && hubLang.value) || 'hinglish';
-
-    const fd = new FormData();
-    fd.append('file', file);
-    fd.append('model_name', chosenModel);
-    fd.append('language', chosenLang);
-    fd.append('script_mode', chosenLang === 'english' ? 'latin' : 'roman');
-    fd.append('job_id', jobId);
-
-    let pollTimer = null;
-    const stopPolling = () => {
-      if (pollTimer) {
-        clearInterval(pollTimer);
-        pollTimer = null;
-      }
-    };
-
-    const startPolling = () => {
-      if (pollTimer) return;
-      pollTimer = setInterval(async () => {
-        try {
-          const r = await fetch(`/api/jobs/${encodeURIComponent(jobId)}`);
-          if (!r.ok) return;
-          const job = await r.json();
-          if (job && job.step_key && job.step_key !== 'uploading') {
-            setModalProgress(job.step_key, job.title, job.detail, job.percent);
-          }
-        } catch {}
-      }, 250);
-    };
-
+}
+function options() {
+  if (device)
+    return '<label>On-device model<select id="model"><option value="smart">Auto · Smaller for English</option><option value="small">Whisper Small · Higher accuracy</option></select></label><p>Auto starts with Tiny for English and switches to Small for Hindi. Choose Hinglish before adding a file to load only Small. Both run on your device.</p>'
+  if (hosted)
+    return '<label>Whisper model<select id="model"><option value="tiny">Tiny · Fastest</option><option value="small">Small · Balanced</option></select></label>'
+  return '<label>Whisper model<select id="model"><option value="tiny">Tiny · Fastest</option><option value="small">Small · Balanced</option><option value="large-v3-turbo">Turbo · Higher accuracy</option><option value="large-v3">Large · Full size</option></select></label><p>Models download on first use. After that, transcription runs offline.</p>'
+}
+$('settings').onclick = () => {
+  const dictionary =
+    '<div class="dictionary"><label for="spellings">Saved spellings</label><textarea rows="4" id="spellings" maxlength="5000" placeholder="yutub = YouTube"></textarea><p>One correction per line. Applies to new and regenerated captions in this browser. Delete a line to forget it.</p></div>'
+  dialog(
+    'Transcription settings',
+    options() + dictionary + '<button class="primary">Save settings</button>',
+  )
+  $('spellings').value = localStorage.getItem(spellingKey) || ''
+  $('model').value = model
+  $('content').querySelector('button').onclick = () => {
     try {
-      const proj = await new Promise((resolve, reject) => {
-        const xhr = new XMLHttpRequest();
-        xhr.open('POST', '/api/projects/upload');
-
-        xhr.upload.onprogress = (ev) => {
-          if (ev.lengthComputable && ev.total > 0) {
-            const upPct = (ev.loaded / ev.total) * 100;
-            const loadedMb = (ev.loaded / (1024 * 1024)).toFixed(1);
-            const totalMb = (ev.total / (1024 * 1024)).toFixed(1);
-            if (upPct < 100) {
-              setModalProgress(
-                'uploading',
-                `Uploading "${file.name}"...`,
-                `${Math.round(upPct)}% uploaded (${loadedMb} MB / ${totalMb} MB)`,
-                upPct * 0.05
-              );
-            } else {
-              setModalProgress('saving', 'Processing on Server...', 'Upload received. Starting media inspection...', 5);
-              startPolling();
-            }
-          }
-        };
-
-        xhr.upload.onload = () => {
-          setModalProgress('saving', 'Processing on Server...', 'Upload complete. Starting pipeline...', 5);
-          startPolling();
-        };
-
-        xhr.onload = () => {
-          stopPolling();
-          if (xhr.status >= 200 && xhr.status < 300) {
-            try {
-              resolve(JSON.parse(xhr.responseText));
-            } catch (e) {
-              reject(new Error('Invalid server JSON response'));
-            }
-          } else {
-            let errMsg = `Upload failed (${xhr.status})`;
-            try {
-              const errObj = JSON.parse(xhr.responseText);
-              errMsg = errObj.detail || errMsg;
-            } catch {
-              if (xhr.responseText) errMsg = xhr.responseText;
-            }
-            reject(new Error(errMsg));
-          }
-        };
-
-        xhr.onerror = () => {
-          stopPolling();
-          reject(new Error('Network error while uploading media'));
-        };
-
-        xhr.send(fd);
-      });
-
-      setModalProgress('done', 'Project Ready!', 'Opening Studio Editor...', 100);
-      window.location.hash = proj.id;
-      await store.loadProject(proj.id);
-      this.showView('editor');
-
-      if (modal) {
-        modal.style.display = 'none';
-        modal.classList.remove('active');
-      }
-      showToast('Project ready for editing!', 'success');
-    } catch (err) {
-      stopPolling();
-      if (modal) {
-        modal.style.display = 'none';
-        modal.classList.remove('active');
-      }
-      showToast('Upload/Transcription failed: ' + err.message, 'error');
+      readSpellings($('spellings').value)
+      localStorage.setItem(spellingKey, $('spellings').value)
+    } catch (e) {
+      $('spellings').setCustomValidity(e.message)
+      $('spellings').reportValidity()
+      $('spellings').oninput = () => $('spellings').setCustomValidity('')
+      return
     }
+    model = $('model').value
+    localStorage.setItem(modelKey, model)
+    modal.close()
   }
-
-  async loadProjectList() {
-    try {
-      const res = await fetch('/api/projects');
-      const projects = await res.json();
-      this.projectListEl.innerHTML = '';
-
-      if (projects.length === 0) {
-        this.projectsEmptyEl.style.display = 'block';
-        return;
+}
+$('projects').onclick = async () => {
+  try {
+    const projects = await request(api)
+    dialog(
+      'My projects',
+      projects.length ? '' : '<p>Your videos will appear here after transcription.</p>',
+    )
+    for (const item of projects) {
+      const row = document.createElement('div')
+      row.className = 'row'
+      row.innerHTML = `<button class="project"></button><span>${clock(item.duration)}</span><button class="icon" aria-label="Delete project">${icon('trash')}</button>`
+      row.firstChild.textContent = item.name
+      row.firstChild.onclick = () => {
+        modal.close()
+        location.hash = item.id
       }
-      this.projectsEmptyEl.style.display = 'none';
-
-      projects.forEach(p => {
-        const row = document.createElement('li');
-        row.className = 'project-row';
-
-        const info = document.createElement('div');
-        info.className = 'project-info';
-        info.innerHTML = `
-          <div class="project-title">${p.name}</div>
-          <div class="project-meta">${p.duration}s · ${p.caption_count} captions · ${p.template_id}</div>
-        `;
-        info.addEventListener('click', async () => {
-          window.location.hash = p.id;
-          await store.loadProject(p.id);
-          this.showView('editor');
-        });
-
-        const delBtn = document.createElement('button');
-        delBtn.className = 'btn btn-ghost';
-        delBtn.textContent = '🗑';
-        delBtn.title = 'Delete project';
-        delBtn.addEventListener('click', async (e) => {
-          e.stopPropagation();
-          if (confirm(`Delete project "${p.name}"?`)) {
-            await fetch(`/api/projects/${p.id}`, { method: 'DELETE' });
-            this.loadProjectList();
-            showToast('Project deleted', 'info');
-          }
-        });
-
-        row.appendChild(info);
-        row.appendChild(delBtn);
-        this.projectListEl.appendChild(row);
-      });
-    } catch (err) {
-      console.error('Failed to list projects:', err);
-    }
-  }
-
-  initEditorEvents() {
-    // Back to projects button
-    document.getElementById('barProject').addEventListener('click', () => {
-      window.location.hash = '';
-    });
-
-    // Rename project
-    const nameInput = document.getElementById('projectName');
-    nameInput.addEventListener('change', () => {
-      if (store.currentProject) {
-        store.currentProject.name = nameInput.value.trim() || 'Untitled Project';
-        store.saveProject();
-      }
-    });
-
-    store.subscribe((event, data) => {
-      if (event === 'project_loaded') {
-        nameInput.value = data.name;
-      }
-    });
-
-    // Left Tool Rail panel switching
-    document.getElementById('rail').addEventListener('click', (e) => {
-      const btn = e.target.closest('.rail-btn');
-      if (!btn) return;
-      const targetPanel = btn.dataset.p;
-
-      document.querySelectorAll('#rail .rail-btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-
-      document.querySelectorAll('#panelDrawer .panel-content').forEach(p => p.classList.remove('active'));
-      const activeEl = document.getElementById(`panel${targetPanel.charAt(0).toUpperCase() + targetPanel.slice(1)}`);
-      if (activeEl) activeEl.classList.add('active');
-    });
-
-    // Shortcuts dialog
-    const keysDialog = document.getElementById('keysDialog');
-    document.getElementById('btnShortcuts').addEventListener('click', () => keysDialog.showModal());
-    document.getElementById('btnCloseKeys').addEventListener('click', () => keysDialog.close());
-
-    // Help popover
-    document.getElementById('btnHelp').addEventListener('click', () => {
-      alert("Studio Local Clean-Room Clone:\n- Offline Whisper Hinglish captions\n- Multi-layer canvas editor\n- 100% unlocked export (MP4, MOV, SRT, VTT, TXT)");
-    });
-  }
-
-  initKeyboardShortcuts() {
-    window.addEventListener('keydown', (e) => {
-      // Ignore if typing in text inputs or editable areas
-      if (['INPUT', 'TEXTAREA'].includes(e.target.tagName) || e.target.isContentEditable) return;
-
-      if (e.code === 'Space') {
-        e.preventDefault();
-        this.timeline.togglePlay();
-      } else if (e.code === 'ArrowLeft') {
-        e.preventDefault();
-        const step = e.shiftKey ? 5.0 : 1.0;
-        const newTime = Math.max(0, store.activeTime - step);
-        store.setTime(newTime);
-        if (this.canvas && this.canvas.video) this.canvas.video.currentTime = newTime;
-      } else if (e.code === 'ArrowRight') {
-        e.preventDefault();
-        const step = e.shiftKey ? 5.0 : 1.0;
-        const dur = store.currentProject ? store.currentProject.duration : 14;
-        const newTime = Math.min(dur, store.activeTime + step);
-        store.setTime(newTime);
-        if (this.canvas && this.canvas.video) this.canvas.video.currentTime = newTime;
-      } else if (e.key === ',' || e.key === '<') {
-        // Jump to previous caption
-        this.jumpCaption(-1);
-      } else if (e.key === '.' || e.key === '>') {
-        // Jump to next caption
-        this.jumpCaption(1);
-      } else if (e.key === 'm' || e.key === 'M') {
-        document.getElementById('btnMute').click();
-      } else if (e.shiftKey && (e.key === 's' || e.key === 'S')) {
-        // Shift+S: Split caption block at playhead
-        e.preventDefault();
-        this.timeline.splitAtPlayhead();
-      } else if (!e.shiftKey && (e.key === 's' || e.key === 'S')) {
-        // S: Split video piece at playhead
-        e.preventDefault();
-        this.timeline.splitVideoAtPlayhead();
-      } else if (e.key === 'n' || e.key === 'N') {
-        // N: Add caption at playhead
-        e.preventDefault();
-        this.captionsPanel.addCaptionAtPlayhead();
-      } else if (e.key === 'Delete' || e.key === 'Backspace') {
-        // Delete selected piece or caption
-        this.timeline.deleteSelected();
-      } else if ((e.ctrlKey || e.metaKey) && (e.key === 'c' || e.key === 'C')) {
-        // Clipboard Copy
-        this.copySelected();
-      } else if ((e.ctrlKey || e.metaKey) && (e.key === 'x' || e.key === 'X')) {
-        // Clipboard Cut
-        this.cutSelected();
-      } else if ((e.ctrlKey || e.metaKey) && (e.key === 'v' || e.key === 'V')) {
-        // Clipboard Paste
-        this.pasteClipboard();
-      } else if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z')) {
-        e.preventDefault();
-        if (e.shiftKey) store.redo();
-        else store.undo();
-        this.timeline.updateUndoRedoButtons();
-      } else if ((e.ctrlKey || e.metaKey) && (e.key === 'y' || e.key === 'Y')) {
-        e.preventDefault();
-        store.redo();
-        this.timeline.updateUndoRedoButtons();
-      } else if ((e.ctrlKey || e.metaKey) && (e.key === 'e' || e.key === 'E')) {
-        e.preventDefault();
-        document.getElementById('btnExportTop').click();
-      } else if ((e.ctrlKey || e.metaKey) && (e.key === 'f' || e.key === 'F')) {
-        e.preventDefault();
-        this.captionsPanel.toggleFindPanel();
-      }
-    });
-
-    // Zoom timeline with Ctrl+Wheel
-    const tlViewport = document.getElementById('tlViewport');
-    if (tlViewport) {
-      tlViewport.addEventListener('wheel', (e) => {
-        if (e.ctrlKey || e.metaKey) {
-          e.preventDefault();
-          const delta = e.deltaY < 0 ? 0.2 : -0.2;
-          const zoomEl = document.getElementById('tlZoom');
-          if (zoomEl) {
-            const nextZoom = Math.max(1, Math.min(5, parseFloat(zoomEl.value) + delta));
-            zoomEl.value = nextZoom.toFixed(1);
-            this.timeline.zoomScale = nextZoom;
-            this.timeline.renderTimeline();
+      row.lastChild.onclick = () => {
+        dialog('Delete project?', '<p></p><button class="primary">Delete project</button>')
+        $('content').firstChild.textContent =
+          'Remove “' + item.name + '” and its local media copy? Your original file is safe.'
+        $('content').lastChild.onclick = async () => {
+          try {
+            await request(api + '/' + item.id, { method: 'DELETE' })
+            $('projects').click()
+          } catch (e) {
+            modal.close()
+            warn(e)
           }
         }
-      }, { passive: false });
+      }
+      $('content').append(row)
+    }
+  } catch (e) {
+    warn(e)
+  }
+}
+let created
+function create(file) {
+  run(file ? 'Generating captions' : 'Opening sample', async (job_id) => {
+    let p
+    if (file) {
+      const body = new FormData()
+      for (const [k, v] of Object.entries({
+        file,
+        language: $('language').value,
+        model_name: model,
+        job_id,
+      }))
+        body.append(k, v)
+      p = await request(api + '/upload', { method: 'POST', body })
+      if (!device && localStorage.getItem(spellingKey)) {
+        p.caption_blocks = correctBlocks(
+          p.caption_blocks,
+          readSpellings(localStorage.getItem(spellingKey)),
+        )
+        await request(
+          api + '/' + p.id,
+          json(
+            { caption_blocks: p.caption_blocks, raw_words: p.caption_blocks.flatMap((b) => b.words) },
+            'PUT',
+          ),
+        )
+      }
+    } else p = await request(api + '/sample', { method: 'POST' })
+    if (p.style.template_id !== selected.id) {
+      p.style = styleFor(selected)
+      await request(api + '/' + p.id, json({ style: p.style }, 'PUT'))
+    }
+    created = p
+    location.hash = p.id
+  })
+}
+$('drop').onclick = (e) => {
+  if (!e.target.closest('#sample, input')) $('file').click()
+}
+$('file').onchange = (e) => {
+  if (e.target.files.length) create(e.target.files[0])
+  e.target.value = ''
+}
+$('sample').onclick = () => create()
+$('drop').ondragover = (e) => {
+  e.preventDefault()
+  $('drop').classList.add('drag')
+}
+$('drop').ondragleave = () => $('drop').classList.remove('drag')
+$('drop').ondrop = (e) => {
+  e.preventDefault()
+  $('drop').classList.remove('drag')
+  if (e.dataTransfer.files.length) create(e.dataTransfer.files[0])
+}
+
+let saveTimer,
+  dirty = false,
+  pending = Promise.resolve()
+function changed() {
+  sounds.sync()
+  draw()
+  dirty = true
+  $('saved').textContent = 'Saving…'
+  clearTimeout(saveTimer)
+  saveTimer = setTimeout(() => flush().catch(warn), 400)
+}
+function flush() {
+  clearTimeout(saveTimer)
+  if (!dirty) return pending
+  dirty = false
+  const p = project
+  const { name, caption_blocks, style, aspect_ratio, settings } = p
+  const payload = json(
+    {
+      name,
+      caption_blocks,
+      style,
+      aspect_ratio,
+      settings,
+      sfx_track: p.sfx_track,
+      raw_words: caption_blocks.flatMap((b) => b.words),
+    },
+    'PUT',
+  )
+  pending = pending
+    .catch(() => {})
+    .then(() => request(api + '/' + p.id, payload))
+    .then(() => {
+      if (project === p && !dirty) $('saved').textContent = 'Saved'
+    })
+    .catch((e) => {
+      if (project === p) {
+        dirty = true
+        $('saved').textContent = 'Save failed'
+      }
+      throw e
+    })
+  return pending
+}
+window.onbeforeunload = (e) => {
+  if (dirty || $('saved').textContent === 'Saving…') e.preventDefault()
+}
+let frame, active
+function draw() {
+  if (!project) return
+  const t = video.currentTime
+  $('time').textContent = clock(t)
+  $('seek').value = t
+  const blocks = project.caption_blocks
+  const index = blockIndex(blocks, t)
+  const b = blocks[index]
+  const row = b && $('blocks').children[index]
+  if (row !== active) {
+    active?.classList.remove('active')
+    active = row
+    active?.classList.add('active')
+    if (active && !video.paused && !document.activeElement.matches('textarea')) {
+      const panel = $('blocks')
+      const y = active.getBoundingClientRect().top - panel.getBoundingClientRect().top + panel.scrollTop
+      if (y < panel.scrollTop || y + active.offsetHeight > panel.scrollTop + panel.clientHeight)
+        panel.scrollTop = y - 60
     }
   }
-
-  async copySelected() {
-    if (!store.currentProject || !store.selectedBlockId) return;
-    const block = (store.currentProject.caption_blocks || []).find(b => b.id === store.selectedBlockId);
-    if (!block) return;
-    store.clipboardData = JSON.parse(JSON.stringify(block));
-    try {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        await navigator.clipboard.writeText(block.text);
-      }
-    } catch {}
-    showToast(`Copied: "${block.text}"`, 'info');
+  paint(canvas, b, project.style, t)
+}
+function playFrame() {
+  sounds.tick()
+  draw()
+  if (!video.paused) frame = requestAnimationFrame(playFrame)
+}
+video.onplay = () => {
+  $('play').innerHTML = icon('pause')
+  playFrame()
+}
+video.onpause = () => {
+  $('play').innerHTML = icon('play')
+  cancelAnimationFrame(frame)
+  draw()
+}
+video.onseeked = draw
+video.onerror = () => {
+  if (project) warn('Unable to play this media file. Check the original video.')
+}
+$('play').onclick = $('frame').onclick = () => (video.paused ? video.play().catch(warn) : video.pause())
+$('mute').onclick = () => {
+  video.muted = !video.muted
+  $('mute').innerHTML = icon(video.muted ? 'mute' : 'volume')
+}
+$('seek').oninput = (e) => {
+  video.currentTime = +e.target.value
+  draw()
+}
+document.onkeydown = (e) => {
+  if (
+    project &&
+    !modal.open &&
+    e.code === 'Space' &&
+    !e.target.closest('button,textarea,select,input,a')
+  ) {
+    e.preventDefault()
+    $('play').click()
   }
-
-  async cutSelected() {
-    if (!store.currentProject || !store.selectedBlockId) return;
-    await this.copySelected();
-    this.timeline.deleteSelected();
-    showToast('Cut caption', 'info');
-  }
-
-  async pasteClipboard() {
-    if (!store.currentProject) return;
-    let pasteText = '';
-    let pasteWords = null;
-    let dur = 2.0;
-
-    if (store.clipboardData) {
-      pasteText = store.clipboardData.text;
-      dur = Math.max(0.5, (store.clipboardData.end - store.clipboardData.start) || 2.0);
-      pasteWords = store.clipboardData.words ? JSON.parse(JSON.stringify(store.clipboardData.words)) : null;
-    } else {
-      try {
-        if (navigator.clipboard && navigator.clipboard.readText) {
-          pasteText = await navigator.clipboard.readText();
+}
+function syncStyle() {
+  const s = project.style
+  for (const k of ['font_size', 'position_y', 'active_color', 'glow_percent']) $(k).value = s[k]
+  $('glow_percent').parentElement.hidden = !['shine', 'studio_glow'].includes(s.animation)
+  $('group').value = project.settings.words_per_line
+  $('ratio').value = project.aspect_ratio
+  const [w, h] = project.aspect_ratio.split(':').map(Number)
+  $('frame').style.setProperty('--ratio', w / h)
+  canvas.width = Math.round((1080 * w) / Math.min(w, h))
+  canvas.height = Math.round((1080 * h) / Math.min(w, h))
+  $('pairName').textContent = s.keyword_scale ? pairName(s.font_family, s.keyword_font) : s.font_family
+  if (s.keyword_scale)
+    loadPair(s)
+      .then((faces) => {
+        if (project?.style !== s) return
+        if (s.poster && (faces[0] !== s.font_family || faces[1] !== s.keyword_font)) {
+          const actual = document.createElement('small')
+          actual.textContent = 'Using ' + faces.join(' + ')
+          $('pairName').replaceChildren(pairName(s.font_family, s.keyword_font), actual)
         }
-      } catch {}
-    }
-
-    if (!pasteText) return;
-
-    const time = store.activeTime;
-    const blocks = store.currentProject.caption_blocks || [];
-    const collision = blocks.find(b => time >= b.start && time < b.end);
-    if (collision) {
-      showToast("Cannot paste: a caption is already on screen here.", "warning");
-      return;
-    }
-
-    store.pushUndo();
-    const newEnd = Math.min(store.currentProject.duration || 100, time + dur);
-    const newBlock = {
-      id: `cap_${Date.now()}`,
-      start: Number(time.toFixed(2)),
-      end: Number(newEnd.toFixed(2)),
-      text: pasteText,
-      words: []
-    };
-
-    if (pasteWords && pasteWords.length > 0) {
-      const origStart = pasteWords[0].start || 0;
-      newBlock.words = pasteWords.map(w => ({
-        ...w,
-        start: Number((time + (w.start - origStart)).toFixed(2)),
-        end: Number((time + (w.end - origStart)).toFixed(2))
-      }));
-    } else {
-      const toks = pasteText.split(/\s+/).filter(Boolean);
-      const perW = (newEnd - time) / (toks.length || 1);
-      newBlock.words = toks.map((tok, i) => ({
-        text: tok,
-        start: Number((time + i * perW).toFixed(2)),
-        end: Number((time + (i + 1) * perW).toFixed(2)),
-        type: 'word'
-      }));
-    }
-
-    blocks.push(newBlock);
-    blocks.sort((a, b) => a.start - b.start);
-    store.selectedBlockId = newBlock.id;
-    this.timeline.renderTimeline();
-    this.timeline.updateUndoRedoButtons();
-    store.notify('project_updated', store.currentProject);
-    store.saveProject();
-    showToast(`Pasted caption at ${time.toFixed(1)}s`, 'success');
+        draw()
+      })
+      .catch(warn)
+  else
+    document.fonts
+      .load(s.italic ? '40px Editorial' : s.font_family === 'Anton' ? '40px Anton' : '700 40px Inter')
+      .then(draw)
+  draw()
+}
+for (const k of ['font_size', 'position_y', 'active_color', 'glow_percent'])
+  $(k).oninput = (e) => {
+    project.style[k] = k === 'active_color' ? e.target.value : +e.target.value
+    changed()
   }
-
-  jumpCaption(direction) {
-    if (!store.currentProject) return;
-    const blocks = store.currentProject.caption_blocks || [];
-    if (blocks.length === 0) return;
-    const curTime = store.activeTime;
-
-    if (direction < 0) {
-      // Prev
-      const prev = [...blocks].reverse().find(b => b.start < curTime - 0.2);
-      if (prev) {
-        store.setTime(prev.start);
-        if (this.canvas && this.canvas.video) this.canvas.video.currentTime = prev.start;
-      }
-    } else {
-      // Next
-      const next = blocks.find(b => b.start > curTime + 0.2);
-      if (next) {
-        store.setTime(next.start);
-        if (this.canvas && this.canvas.video) this.canvas.video.currentTime = next.start;
-      }
-    }
-  }
-
-  initResizers() {
-    // Horizontal Panel Resizer
-    const resizerX = document.getElementById('resizerX');
-    const panelDrawer = document.getElementById('panelDrawer');
-    let isResizingX = false;
-
-    if (resizerX && panelDrawer) {
-      resizerX.addEventListener('mousedown', () => {
-        isResizingX = true;
-        resizerX.classList.add('resizing');
-      });
-
-      // Double-click resets panel width to default 380px
-      resizerX.addEventListener('dblclick', () => {
-        panelDrawer.style.width = '380px';
-      });
-
-      window.addEventListener('mousemove', (e) => {
-        if (!isResizingX) return;
-        const newWidth = Math.max(300, Math.min(520, e.clientX - 68));
-        panelDrawer.style.width = `${newWidth}px`;
-      });
-
-      window.addEventListener('mouseup', () => {
-        isResizingX = false;
-        resizerX.classList.remove('resizing');
-      });
-    }
-
-    // Horizontal Timeline Resizer
-    const resizerY = document.getElementById('resizerY');
-    const timelineArea = document.querySelector('.timeline-area');
-    let isResizingY = false;
-
-    if (resizerY && timelineArea) {
-      resizerY.addEventListener('mousedown', () => {
-        isResizingY = true;
-        resizerY.classList.add('resizing');
-      });
-
-      // Double-click resets timeline height to default 195px
-      resizerY.addEventListener('dblclick', () => {
-        timelineArea.style.height = '195px';
-      });
-
-      window.addEventListener('mousemove', (e) => {
-        if (!isResizingY) return;
-        const newHeight = Math.max(120, Math.min(360, window.innerHeight - e.clientY));
-        timelineArea.style.height = `${newHeight}px`;
-      });
-
-      window.addEventListener('mouseup', () => {
-        isResizingY = false;
-        resizerY.classList.remove('resizing');
-      });
+$('ratio').onchange = (e) => {
+  project.aspect_ratio = e.target.value
+  syncStyle()
+  changed()
+}
+$('name').oninput = (e) => {
+  project.name = e.target.value.trim() || 'Untitled'
+  changed()
+}
+function tab(style, sound = false) {
+  $('sounds').hidden = !sound
+  $('soundTab').setAttribute('aria-pressed', sound)
+  $('tune').hidden = !style
+  $('captions').hidden = style || sound
+  $('styleTab').setAttribute('aria-pressed', style)
+  $('captionsTab').setAttribute('aria-pressed', !style && !sound)
+  if (!style) {
+    const label = 'Timing and emphasis'
+    for (const edit of $('blocks').querySelectorAll('.block button:nth-child(3)')) {
+      edit.title = edit.ariaLabel = label
     }
   }
 }
+$('soundTab').onclick = () => tab(false, true)
+$('styleTab').onclick = () => tab(true)
+$('captionsTab').onclick = () => tab(false)
 
-// Bulletproof Bootstrap for ES Modules
-function startApp() {
-  if (window._studioAppInstance) return;
-  window._studioAppInstance = new StudioApp();
+// Preserve recorded boundaries for spelling fixes, redistribute only when length changes.
+function setWords(block, text) {
+  block.words = editWords(block, text)
+  block.text = block.words.map((w) => w.text).join(' ')
 }
+const review = document.createElement('button')
+review.id = 'checkCaption'
+review.hidden = true
+$('blocks').before(review)
+function updateReview() {
+  const rows = $('blocks').querySelectorAll('.check')
+  review.hidden = !rows.length
+  if (!rows.length) return
+  review.textContent =
+    'Check ' + rows.length + (rows.length === 1 ? ' unusual caption' : ' unusual captions') + ' →'
+  review.onclick = () => {
+    const editor = rows[0].querySelector('textarea')
+    editor.focus()
+    editor.scrollIntoView({ block: 'nearest' })
+  }
+}
+function renderBlocks() {
+  const blocks = project.caption_blocks
+  const lang = project.settings.detected
+  $('count').textContent =
+    blocks.length + ' captions' + (lang ? (lang === 'hi' ? ' · Hinglish' : ' · English') : '')
+  $('blocks').replaceChildren()
+  if (!blocks.length)
+    $('blocks').innerHTML = '<p>No speech found. Add captions or regenerate in a different language.</p>'
+  blocks.forEach((b, index) => {
+    const row = document.createElement('div')
+    row.className = 'block'
+    row.innerHTML = `<button class="stamp" title="Jump to caption">${clock(b.start)}</button><textarea rows="2" aria-label="Caption ${index + 1}"></textarea><button class="icon" aria-label="Edit timing" title="Edit timing">${icon('settings')}</button><button class="icon" aria-label="Delete caption" title="Delete caption">${icon('close')}</button>`
+    const editor = row.querySelector('textarea')
+    editor.value = b.text
+    row.classList.toggle('check', needsReview(b.text))
+    const jump = () => {
+      video.currentTime = b.start + 0.001
+      draw()
+    }
+    row.firstChild.onclick = jump
+    let original = b.words
+    editor.onfocus = () => {
+      original = b.words
+      video.pause()
+      jump()
+    }
+    editor.oninput = () => {
+      // Intermediate keystrokes can temporarily merge or remove words.
+      b.words = original
+      setWords(b, editor.value)
+      row.classList.toggle('check', needsReview(editor.value))
+      updateReview()
+      changed()
+    }
+    {
+      const edit = row.children[2]
+      edit.title = edit.ariaLabel = 'Timing and emphasis'
+    }
+    row.children[2].onclick = () => timing(b, index)
+    row.lastChild.onclick = () => {
+      blocks.splice(index, 1)
+      renderBlocks()
+      changed()
+    }
+    $('blocks').append(row)
+  })
+  updateReview()
+  draw()
+}
+function timing(b, index, create = false) {
+  video.pause()
+  const blocks = project.caption_blocks
+  const min = blocks[index - 1]?.end || 0
+  const max = blocks[create ? index : index + 1]?.start ?? project.duration
+  dialog(
+    create ? 'Add caption' : 'Timing and emphasis',
+    '<label>Start (seconds)<input type="number" step=".001" id="start"></label><label>End (seconds)<input type="number" step=".001" id="end"></label><p></p><button class="primary">Apply</button>',
+  )
+  let accent
+  if (!create && b.words.length) {
+    const label = document.createElement('label')
+    label.textContent = 'Emphasis'
+    accent = document.createElement('select')
+    label.append(accent)
+    const auto = focusIndex(
+      b.words.map(({ text }) => ({ text })),
+      project.style,
+    )
+    accent.add(new Option('Auto · ' + b.words[auto].text, '-1'))
+    b.words.forEach((word, i) => accent.add(new Option(word.text, String(i))))
+    accent.value = String(b.words.findIndex((word) => word.is_highlight === true))
+    $('content').prepend(label)
+  }
+  const wordFields = []
+  if (!create && b.words.length > 1) {
+    const details = document.createElement('details')
+    details.className = 'wordTimes'
+    details.innerHTML =
+      '<summary>Word timing</summary><small>The first word follows the caption start. Adjust the others in seconds.</small>'
+    for (const w of b.words.slice(1)) {
+      const label = document.createElement('label')
+      label.textContent = w.text
+      const input = document.createElement('input')
+      input.type = 'number'
+      input.step = '0.01'
+      input.value = Number(w.start.toFixed(3))
+      label.append(input)
+      details.append(label)
+      wordFields.push(input)
+    }
+    $('content').querySelector('p').before(details)
+    const scale = () => {
+      const from = $('start').valueAsNumber,
+        to = $('end').valueAsNumber
+      if (!Number.isFinite(from) || !Number.isFinite(to) || from >= to) return
+      wordFields.forEach((field, i) => {
+        field.value = Number(
+          (from + ((b.words[i + 1].start - b.start) * (to - from)) / (b.end - b.start)).toFixed(3),
+        )
+      })
+    }
+    $('start').onchange = $('end').onchange = scale
+  }
+  $('start').value = b.start
+  $('end').value = b.end
+  $('content').lastChild.onclick = () => {
+    const start = $('start').valueAsNumber,
+      end = $('end').valueAsNumber
+    if (!(start >= min && end > start && end <= max)) {
+      $('content').querySelector('p').textContent =
+        'Choose a range between ' + min.toFixed(3) + ' and ' + max.toFixed(3) + ' seconds.'
+      return
+    }
+    if (!create && b.words.length) {
+      const timed = retimeWords(b.words, [start, ...wordFields.map((field) => field.valueAsNumber)], end)
+      if (!timed) {
+        $('content').querySelector('p').textContent =
+          'Word times must increase and stay inside this caption.'
+        return
+      }
+      b.words = timed
+    }
+    if (accent)
+      b.words.forEach((w, i) => {
+        if (i === Number(accent.value)) w.is_highlight = true
+        else delete w.is_highlight
+      })
+    Object.assign(b, { start, end })
+    if (create) {
+      setWords(b, b.text)
+      blocks.splice(index, 0, b)
+    }
+    modal.close()
+    renderBlocks()
+    changed()
+    const field = $('blocks').children[index].querySelector('textarea')
+    field.focus()
+    if (create) field.select()
+  }
+}
+$('add').onclick = () => {
+  const blocks = project.caption_blocks
+  let start = video.currentTime
+  for (let i = 0; i <= blocks.length; i++) {
+    const end = Math.min(blocks[i]?.start ?? project.duration, start + 2)
+    if (end - start > 0.1)
+      return timing({ id: uid(), words: [], text: 'New caption', start, end }, i, true)
+    if (blocks[i]) start = Math.max(start, blocks[i].end)
+  }
+  warn('No gap left here. Move earlier or shorten a caption first.')
+}
+$('find').onclick = () => {
+  dialog(
+    'Find & replace',
+    '<input aria-label="Find" placeholder="Find"><input aria-label="Replace with" placeholder="Replace with">' +
+      '<label class="remember"><input type="checkbox" id="remember">Remember this spelling for future videos</label><p id="spellNotice" role="status"></p>' +
+      '<button class="primary">Replace all</button>',
+  )
+  $('content').lastChild.onclick = () => {
+    const [find, replace] = Array.from($('content').querySelectorAll('input'), (i) => i.value)
+    if (!find) return
+    if ($('remember').checked) {
+      try {
+        if (find.includes('=') || replace.includes('='))
+          throw new Error('Remove the equals sign from the spelling.')
+        const next = readSpellings(find + '=' + replace)
+        const rules = readSpellings(localStorage.getItem(spellingKey) || '')
+        for (const [key, value] of next) rules.set(key, value)
+        const saved = Array.from(rules, ([k, v]) => k + ' = ' + v.join(' ')).join('\n')
+        if (saved.length > 5000)
+          throw new Error('Remove some saved spellings in Transcription settings first.')
+        localStorage.setItem(spellingKey, saved)
+        project.caption_blocks = correctBlocks(project.caption_blocks, next)
+      } catch (e) {
+        $('spellNotice').textContent = e.message
+        return
+      }
+    } else {
+      for (const b of project.caption_blocks)
+        if (b.text.includes(find))
+          setWords(
+            b,
+            b.text.replaceAll(find, () => replace),
+          )
+    }
+    modal.close()
+    renderBlocks()
+    changed()
+  }
+}
+$('group').onchange = (e) => {
+  const n = +e.target.value
+  const words = project.caption_blocks.flatMap((b) => b.words)
+  const blocks = []
+  for (const word of words) {
+    let b = blocks.at(-1)
+    if (!b || b.words.length === n || word.start - b.end >= 0.3 || /[.?!]$/.test(b.text)) {
+      b = { id: uid(), start: word.start, words: [] }
+      blocks.push(b)
+    }
+    b.words.push(word)
+    b.end = word.end
+    b.text = b.words.map((w) => w.text).join(' ')
+  }
+  project.settings.words_per_line = n
+  project.caption_blocks = blocks
+  renderBlocks()
+  changed()
+}
+$('recap').onclick = () => {
+  dialog(
+    'Regenerate captions',
+    '<label>Language<select id="lang">' +
+      $('language').innerHTML +
+      '</select></label>' +
+      options() +
+      '<p>Regenerating replaces the current caption edits.</p><button class="primary">Regenerate captions</button>',
+  )
+  $('model').value = project.settings.model_name.split('/').at(-1).replace('faster-whisper-', '')
+  $('lang').value = project.settings.language || 'auto'
+  $('content').lastChild.onclick = () => {
+    const params = new URLSearchParams({
+      model_name: $('model').value,
+      language: $('lang').value,
+      words_per_line: project.settings.words_per_line,
+    })
+    run('Regenerating captions', async (id) => {
+      await flush()
+      project = await request(api + '/' + project.id + '/retranscribe?' + params + '&job_id=' + id, {
+        method: 'POST',
+      })
+      if (!device)
+        project.caption_blocks = correctBlocks(
+          project.caption_blocks,
+          readSpellings(localStorage.getItem(spellingKey) || ''),
+        )
+      renderBlocks()
+      changed()
+      tab(false)
+    })
+  }
+}
+$('export').onclick = () => {
+  video.pause()
+  dialog(
+    'Export',
+    '<label>Format<select id="format">' +
+      (project.audio_only
+        ? ''
+        : '<option value="mp4">MP4 · Captioned video</option>' +
+          (device ? '<option value="webm">WebM · Captioned video</option>' : '')) +
+      (device
+        ? '<option value="wav">WAV · Mixed audio</option>'
+        : '<option value="m4a">M4A · Mixed audio</option>') +
+      '<option value="srt">SRT · Subtitles</option><option value="vtt">VTT · Web subtitles</option><option value="txt">TXT · Transcript</option>' +
+      (device ? '' : '<option value="mov">MOV · Transparent</option>') +
+      '</select></label><label id="size">Resolution<select id="resolution"><option value="0">1080p</option><option value="720">720p</option></select></label><label id="audioRow">Include audio<input id="includeAudio" class="switch" type="checkbox" role="switch" checked></label><button class="primary">Download</button>',
+  )
+  $('format').onchange = () => {
+    $('audioRow').hidden = $('size').hidden = !['mp4', 'webm'].includes($('format').value)
+  }
+  if (device) $('resolution').value = '720'
+  $('format').onchange()
+  $('content').lastChild.onclick = () => {
+    const fmt = $('format').value,
+      include_audio = $('audioRow').hidden || $('includeAudio').checked,
+      resolution = $('resolution').value
+    run('Exporting ' + fmt.toUpperCase(), async (job_id) => {
+      await flush()
+      const response = await request(
+        '/api/export',
+        json({ project_id: project.id, fmt, resolution, include_audio, job_id }),
+        true,
+      )
+      const link = document.createElement('a')
+      link.href = URL.createObjectURL(await response.blob())
+      link.download = project.name + '.' + fmt
+      document.body.append(link)
+      link.click()
+      link.remove()
+      setTimeout(() => URL.revokeObjectURL(link.href), 60000)
+    })
+  }
+}
+async function route() {
+  const id = location.hash.slice(1)
+  if (busy && modal.open) {
+    history.replaceState(null, '', '#' + (project?.id || ''))
+    return
+  }
+  try {
+    video.pause()
+    if (project) await flush()
+    const p =
+      created && created.id === id
+        ? created
+        : id
+          ? await request(api + '/' + encodeURIComponent(id))
+          : null
+    created = null
+    if (location.hash.slice(1) !== id) return
+    project = p
+    $('nav').hidden = $('home').hidden = !!p
+    $('editNav').hidden = $('editor').hidden = !p
+    if (!p) {
+      gallery()
+      video.removeAttribute('src')
+      video.load()
+      return
+    }
+    $('name').value = p.name
+    $('saved').textContent = 'Saved'
+    $('seek').max = p.duration
+    $('duration').textContent = clock(p.duration)
+    video.src = p.media_url
+    video.muted = false
+    $('mute').innerHTML = icon('volume')
+    video.onloadedmetadata = () => {
+      const first = p.caption_blocks[0]
+      video.currentTime = first ? Math.min(first.start + 0.05, first.end) : 0
+      draw()
+    }
+    for (const b of p.caption_blocks) {
+      b.words = (b.words || []).filter((w) => w.type !== 'spacing')
+      if (b.words.map((w) => w.text).join(' ') !== b.text) setWords(b, b.text)
+    }
+    collections($('editorCollections'), $('presets'), p.style.template_id)
+    await sounds.setup()
+    syncStyle()
+    renderBlocks()
+    tab(false)
+    window.scrollTo(0, 0)
+  } catch (e) {
+    warn(e)
+    if (!dirty && id) location.hash = ''
+    else if (project) history.replaceState(null, '', '#' + project.id)
+  }
+}
+window.onhashchange = route
+route()
 
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', startApp);
-} else {
-  startApp();
+if (location.search === '?sample=1' && !location.hash) {
+  history.replaceState(null, '', location.pathname)
+  create()
 }

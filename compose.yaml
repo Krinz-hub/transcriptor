@@ -1,0 +1,29 @@
+services:
+  app:
+    build: .
+    image: capbox:local
+    ports:
+      - "127.0.0.1:8080:8000"
+    environment:
+      CAPBOX_HOSTED: "1"
+      CAPBOX_SECURE_COOKIE: ${CAPBOX_SECURE_COOKIE:-1}
+      CAPBOX_ADSENSE: ${CAPBOX_ADSENSE:-}
+      CAPBOX_AD_SLOT: ${CAPBOX_AD_SLOT:-}
+      CAPBOX_ADS_READY: ${CAPBOX_ADS_READY:-0}
+    volumes:
+      - recordings:/var/lib/capbox
+      - models:/var/cache/capbox
+    read_only: true
+    tmpfs:
+      - /tmp:size=768m,mode=1777
+    mem_limit: 4g
+    cpus: 2
+    pids_limit: 256
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: unless-stopped
+volumes:
+  recordings:
+  models:

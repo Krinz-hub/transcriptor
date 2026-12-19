@@ -8,10 +8,23 @@ from typing import Dict, Set
 
 # Canonical spelling map: maps frequent informal/phonetic variants to single standard Roman Hinglish
 CANONICAL_SPELLINGS: Dict[str, str] = {
+    "namasthi": "namaste", "namastey": "namaste", "bhiilkul": "bilkul",
+    # Roman Hindi vowel-length and spelling variants.
+    "hoote": "hote", "hoate": "hote", "hoota": "hota", "hooti": "hoti",
+    "dhoop": "dhoop", "dhup": "dhoop", "dayta": "deta", "dayti": "deti",
+    "detaa": "deta", "dayte": "dete", "rahtaa": "rehta", "rahtii": "rehti",
+    "paddegi": "padegi", "paddega": "padega", "padegee": "padegi",
+    "bacche": "bachche", "bachhey": "bachche", "bacchon": "bachchon",
+    "aapney": "aapne", "aapnay": "aapne", "apney": "apne",
+    "aapakay": "aapke", "aapkee": "aapki", "unkee": "unki", "uskee": "uski",
+    "maauka": "mauka", "maukaa": "mauka", "moka": "mauka",
+    "aapni": "apni", "bhout": "bahut", "bhoat": "bahut", "saare": "saare",
+    "tarhe": "tarah", "khaada": "khada", "eek": "ek", "koee": "koi",
+    "dhanyavaad": "dhanyavaad", "dhanyavad": "dhanyavaad",
     # Pronouns & determiners
     "main": "main", "mai": "main", "maine": "maine", "mene": "maine", "menei": "maine", "mainne": "maine", "mayne": "maine",
     "ye": "ye", "yeh": "ye", "yh": "ye", "yee": "ye",
-    "wo": "wo", "woh": "wo", "voh": "wo",
+    "wo": "woh", "woh": "woh", "voh": "woh",
     "mera": "mera", "meri": "meri", "mere": "mere",
     "tera": "tera", "teri": "teri", "tere": "tere",
     "uska": "uska", "uski": "uski", "uske": "uske", "usko": "usko", "usako": "usko",

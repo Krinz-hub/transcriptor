@@ -1,0 +1,17 @@
+/*
+!vercel.json
+!src/
+src/*
+!src/site_html.py
+!scripts/
+scripts/*
+!scripts/build_static.py
+!scripts/assets.sha256
+!data/
+data/*
+!data/custom_fonts/
+data/custom_fonts/*
+!data/custom_fonts/*-OFL.txt
+!static/
+static/media/sample.wav
+**/.DS_Store

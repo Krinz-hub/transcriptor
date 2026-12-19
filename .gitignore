@@ -9,7 +9,7 @@ __pycache__/
 data/media_uploads/
 data/exports/
 data/*.wav
-data/projects/up_*.json
+data/projects/*.json
 
 # Root-level debug renders, frames, and test media
 /*.png
@@ -19,3 +19,14 @@ data/projects/up_*.json
 
 # macOS metadata
 .DS_Store
+
+data/hosted/
+.env
+
+.browser-cache/
+dist/
+node_modules/
+.firebase/
+firebase-debug*.log
+
+.vercel/
